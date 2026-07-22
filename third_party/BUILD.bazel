@@ -1,0 +1,8 @@
+# third_party packaging for hand-written build files consumed by http_archive.
+package(default_visibility = ["//visibility:public"])
+
+exports_files([
+    "flint.BUILD",
+    "flint-generated-headers.patch",
+    "fplll.BUILD",
+])

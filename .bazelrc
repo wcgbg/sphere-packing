@@ -1,0 +1,45 @@
+common --enable_platform_specific_config
+
+# Set your preferred compiler here
+build --repo_env=CC=/usr/bin/clang
+build --repo_env=CXX=/usr/bin/clang++
+
+build --cxxopt=-std=c++20
+build --cxxopt=-Wall
+
+# macOS specific configuration
+build:macos --copt=-mmacosx-version-min=26
+build:macos --linkopt=-mmacosx-version-min=26
+build:macos --linkopt=-Wl,-no_warn_duplicate_libraries
+# M-series-tuned GMP assembly. Drop this line on an Intel Mac.
+build:macos --@gmp//:cpu=applem1
+
+# Maximum-speed configuration:
+build:opt -c opt
+build:opt --copt=-march=native
+# build:opt --copt=-O3
+# build:opt --copt=-flto
+# build:opt --linkopt=-flto
+
+# Suppress warnings from third-party dependencies
+build --per_file_copt=external/.*@-w
+
+# Debug configuration (the sanitizer set is clang-only)
+build:debug -c dbg
+build:debug --strip=never
+build:debug --copt=-g
+build:debug --copt=-O0
+build:debug --copt=-D_GLIBCXX_DEBUG
+build:debug --linkopt=-g
+build:debug --linkopt=-fsanitize=address
+build:debug --linkopt=-fsanitize=undefined
+build:debug --linkopt=-fsanitize=integer
+build:debug --linkopt=-fsanitize=float-divide-by-zero
+build:debug --linkopt=-fsanitize=float-cast-overflow
+build:debug --linkopt=-fsanitize=null
+build:debug --linkopt=-fsanitize=bounds
+build:debug --linkopt=-fsanitize=alignment
+# No --spawn_strategy=local here: unsandboxed compiles let stray tarball files
+# in external repos leak onto the include path — @mpfr's root is exported via
+# `includes` and contains a file named `version` that would shadow libc++'s
+# C++20 <version> (same shadow .clangd works around for the IDE).

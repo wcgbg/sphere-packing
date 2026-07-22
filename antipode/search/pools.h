@@ -1,0 +1,139 @@
+// Pools of ambient lattice vectors for the stochastic section search (M4).
+//
+// A pool holds short vectors of the ambient lattice in scaled integer
+// coordinates, packed as int8 rows (a 196560-vector pool is not an IntVec)
+// and grouped into norm shells. The SA moves draw replacement vectors from
+// the pool; sampling a shell first and then a vector inside it gives every
+// shell equal weight regardless of size, which is the deliberate mixed-norm
+// bias of the search (Wang25's lesson: suboptimal sections built from
+// longer-than-minimal vectors are where the records were).
+//
+// Shells above the minimal norm are populated by summing random pairs of
+// minimal vectors with the one inner product that lands on the target norm
+// (|v+w|^2 = 2 mu_s + 2<v,w>), the same trick FindSumVector uses for single
+// vectors. This draws from the whole orbit rather than the biased prefix a
+// limit-bounded enumeration would return. Pool vectors need not be primitive:
+// the search saturates every tuple anyway.
+#pragma once
+
+#include "antipode/base/exact.h"
+#include "antipode/lattices/ambients.h"
+
+#include <cstdint>
+#include <random>
+#include <vector>
+
+namespace antipode::search {
+
+class VectorPool {
+public:
+  struct Shell {
+    Int norm2;        // scaled squared norm shared by every vector in the shell
+    size_t begin = 0; // index range [begin, end) in the pool
+    size_t end = 0;
+  };
+
+  explicit VectorPool(int dim) : dim_(dim) {}
+
+  int dim() const { return dim_; }
+  size_t size() const { return coords_.size() / dim_; }
+  const std::vector<Shell> &shells() const { return shells_; }
+
+  // Unpacks vector i into scaled integer ambient coordinates.
+  IntVec Get(size_t i) const;
+
+  // The packed int8 row of vector i (dim() entries; cache I/O).
+  const int8_t *PackedRow(size_t i) const { return coords_.data() + i * dim_; }
+
+  // The shell holding vector i.
+  const Shell &ShellOf(size_t i) const;
+
+  // Uniform vector from a shell chosen with the given per-shell weights
+  // (empty = every shell equally likely). CHECK-fails on an empty pool.
+  size_t SampleIndex(std::mt19937_64 &rng,
+                     const std::vector<double> &shell_weights = {}) const;
+
+  // Opens a new shell of the given scaled norm; subsequent Add()s go to it.
+  void BeginShell(const Int &norm2_scaled);
+
+  // Appends a vector to the currently open shell. CHECK-fails if an entry
+  // does not fit int8 or the scaled norm differs from the shell's. Does not
+  // dedup (BuildPool dedups during sampling).
+  void Add(const IntVec &v);
+
+  // Fast append of an already-packed row (cache loads): same contract as
+  // Add. The norm CHECK runs in int64 -- exact, since dim <= 48 entries of
+  // |e| <= 127 bound the dot by 48 * 127^2 < 2^23.
+  void AddPacked(const int8_t *row);
+
+  // Reserves storage for `rows` more vectors (bulk loads).
+  void Reserve(size_t rows);
+
+  // Fisher-Yates shuffles the rows of one shell in place. Other shells and
+  // all shell boundaries remain unchanged. The seed makes the permutation
+  // reproducible; callers wanting a fresh order should supply a fresh seed.
+  void ShuffleShell(size_t shell_index, uint64_t seed);
+
+private:
+  int dim_ = 0;
+  std::vector<int8_t> coords_; // size() * dim_ entries, row-major
+  std::vector<Shell> shells_;
+};
+
+struct PoolOptions {
+  // Actual (unscaled) squared norms of the shells to build, ascending. The
+  // first must be the ambient's minimal norm mu. Defaults per ambient when
+  // empty: Leech {4, 6, 8}; P48 {6, 8, 10}.
+  std::vector<long> shell_norms;
+
+  // Cap on the minimal shell. 0 = no cap: the COMPLETE shell -- Leech's
+  // cached 196560 vectors, or for P48 the full enumerated shell (52,416,000
+  // rows, 2.5 GB packed; the count is CHECKed against the ambient's known
+  // kissing number and the packed shell is cached in cache_dir, so the
+  // hours-long tree walk runs once per machine). Prefer the complete shell
+  // when memory allows: a capped harvest is the biased prefix of the
+  // enumeration (clustered around short combinations of the reduced basis),
+  // and tuples from a clustered subset have skewed Gram statistics -- set a
+  // cap (e.g. 40000) only for quick runs on small machines.
+  size_t min_shell_cap = 0;
+
+  // Cap on each sampled deeper shell.
+  size_t cap_per_shell = 100000;
+
+  uint64_t seed = 1; // RNG seed for the shell sampling
+
+  // Attempted random pairs per requested vector before a deep shell is
+  // declared exhausted (dedup empties small orbits before the cap).
+  long attempts_per_vector = 400;
+
+  // Directory for the on-disk minimal-shell cache ("" = no caching). Only a
+  // COMPLETE enumerated shell is cached (the expensive part: the dim-48 tree
+  // takes far longer than the sampled shells). Loads are verified: ambient
+  // Gram hash, per-row exact norms, and the row count against the known
+  // kissing number. The cache is a performance artifact, never a proof
+  // input -- anything that reaches a claim is re-verified from scratch by
+  // RunConstruction / verify_main.
+  std::string cache_dir;
+};
+
+// Builds the pool for an ambient. The minimal shell comes from the cached
+// minimal vectors (Leech) or enumeration (P48: capped or complete, see
+// PoolOptions::min_shell_cap); deeper shells are sampled as sums of
+// minimal-vector pairs. Every vector is CHECK-verified to have its shell's
+// exact scaled norm.
+VectorPool BuildPool(const Ambient &ambient, const PoolOptions &opts = {});
+
+// On-disk cache of a complete minimal shell (exposed for tests; BuildPool
+// calls these internally). Save writes the single shell of `pool` with the
+// ambient's Gram hash. Load returns a pool of dimension `dim` holding the
+// cached shell as its single shell. Every failure CHECK-fails: an unwritable
+// or missing file, a stale or foreign header (wrong magic/hash/dim/norm/
+// count), a bad row norm, a short read. A cache that no longer matches its
+// ambient must be deleted by hand, never silently re-enumerated; BuildPool
+// only loads a path that exists, so a first run falls through to enumeration.
+void SaveShellCache(const std::string &path, uint64_t basis_hash,
+                    const VectorPool &pool);
+VectorPool LoadShellCache(const std::string &path, uint64_t basis_hash,
+                          const Int &norm2, long expected_rows, int dim);
+
+} // namespace antipode::search

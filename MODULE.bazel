@@ -1,0 +1,68 @@
+module(name = "sphere_packing_construction")
+
+bazel_dep(name = "platforms", version = "1.0.0")
+bazel_dep(name = "rules_cc", version = "0.2.22")
+bazel_dep(name = "gflags", version = "2.2.2.bcr.1")
+bazel_dep(name = "abseil-cpp", version = "20260526.0")
+bazel_dep(name = "googletest", version = "1.17.0.bcr.2")
+bazel_dep(name = "boost.unordered", version = "1.90.0.bcr.1")
+bazel_dep(name = "boost.iostreams", version = "1.90.0.bcr.2")
+bazel_dep(name = "onetbb", version = "2022.3.0")
+bazel_dep(name = "mimalloc", version = "2.2.4.bcr.2")
+bazel_dep(name = "protobuf", version = "36.0-rc1")
+bazel_dep(name = "gmp", version = "6.3.0.bcr.2")
+bazel_dep(name = "mpfr", version = "4.2.2")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+# FLINT, built from the release tarball. The files that configure would
+# generate are reproduced here: gmpcompat.h.in is substitution-free on LP64,
+# flint.h.in only needs the version numbers, the generic flint-mparam.h is
+# what FLINT's own no-asm CMake build uses, and the two config headers are
+# hand-written (injected by the patch; see third_party/flint.BUILD).
+http_archive(
+    name = "flint",
+    build_file = "//third_party:flint.BUILD",
+    patch_args = ["-p1"],
+    patch_cmds = [
+        "cp src/gmpcompat.h.in src/gmpcompat.h",
+        "cp src/mpn_extras/generic/flint-mparam.h src/flint-mparam.h",
+        # The fmpz memory manager is selected by configure from src/fmpz/link/;
+        # fmpz_single is the choice for FLINT_USES_TLS && !FLINT_REENTRANT.
+        "cp src/fmpz/link/fmpz_single.c src/fmpz/fmpz.c",
+        "sed -e 's/@FLINT_MAJOR@/3/' -e 's/@FLINT_MINOR@/6/' -e 's/@FLINT_PATCH@/0/' -e 's/@FLINT_VERSION_FULL@/3.6.0/' src/flint.h.in > src/flint.h",
+        # Shield against @gmp's identically named internal longlong.h: Bazel
+        # -iquote's every dep's repo root, and external/gmp+ would otherwise
+        # shadow FLINT's header for the many sources in src/<module>/ that
+        # write #include "longlong.h". This repo's own root is the first
+        # -iquote entry, so a forwarding shim here always wins.
+        "printf '#include \"src/longlong.h\"\\n' > longlong.h",
+    ],
+    patches = ["//third_party:flint-generated-headers.patch"],
+    sha256 = "b95e2c7792f5eea4a1c8d2d42c4098434756832e57a094b295eb5dfdc9b4c36b",
+    strip_prefix = "flint-3.6.0",
+    urls = ["https://github.com/flintlib/flint/releases/download/v3.6.0/flint-3.6.0.tar.gz"],
+)
+
+# fplll (lattice reduction / SVP / CVP / enumeration), built from the release
+# tarball. QD support is disabled by stripping the FPLLL_WITH_QD define from the
+# checked-in config header (see third_party/fplll.BUILD).
+http_archive(
+    name = "com_github_fplll_fplll",
+    build_file = "//third_party:fplll.BUILD",
+    patch_cmds = ["sed -i.bak '/FPLLL_WITH_QD/d' fplll/fplll_config.h && rm -f fplll/fplll_config.h.bak"],
+    sha256 = "f0af6bdd0ebd5871e87ff3ef7737cb5360b1e38181a4e5a8c1236f3476fec3b2",
+    strip_prefix = "fplll-5.5.0",
+    urls = ["https://github.com/fplll/fplll/releases/download/5.5.0/fplll-5.5.0.tar.gz"],
+)
+
+# Hedron's Compile Commands Extractor for Bazel
+# https://github.com/hedronvision/bazel-compile-commands-extractor
+bazel_dep(name = "hedron_compile_commands", dev_dependency = True)
+git_override(
+    module_name = "hedron_compile_commands",
+    commit = "abb61a688167623088f8768cc9264798df6a9d10",
+    remote = "https://github.com/hedronvision/bazel-compile-commands-extractor.git",
+    # Replace the commit hash (above) with the latest (https://github.com/hedronvision/bazel-compile-commands-extractor/commits/main).
+    # Even better, set up Renovate and let it do the work for you (see "Suggestion: Updates" in the README).
+)

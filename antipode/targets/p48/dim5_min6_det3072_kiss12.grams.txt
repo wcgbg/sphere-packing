@@ -1,0 +1,23 @@
+# k_basis Gram of candidate P48m-sa-dim43-1 (packings_out/candidates/beats-dim43/).
+# The SA-found min-6 section K = Lambda cap U of the P48m ambient whose antipode
+# cluster (s=6, beta=7/24) BEATS the dim-43 sphere-packing record. Actual Gram =
+# dot(k_basis_i, k_basis_j)/96 (P48m scale 1/sqrt96); every entry came out integral.
+# dim k = 5, det = 3072 = 2^10 * 3; P48 packing dim l = 48 - 5 = 43.
+#
+# Lattice invariants (computed, not transcribed): even, integral, primitive,
+# irreducible; minimal norm 6, kissing number 12 (6 antipodal pairs); Hermite
+# gamma = 6/3072^(1/5) ~ 1.204 (D5's is 1.516); discriminant group Z/4 x Z/16 x Z/48;
+# theta = 1 + 12q^6 + 6q^8 + 36q^10 + 8q^12 + 24q^14 + 6q^16 + 24q^18 + ...
+#
+# NOT a famous lattice. It is none of the named 5-D lattices in the Nebe catalogue
+# (A5, D5, A5*, D5*, (A5)+2, P5.2=(A5)+3): it is not similar to any minimum-2
+# integral lattice -- similarity would force c^2=3 and det/3^5 = 3072/243, not an
+# integer, so it is not a scaled root lattice; its 2nd theta shell has 6 vectors
+# vs A5*'s 30, ruling out A5*/D5*; and it is not perfect (12 < 15 minimal pairs).
+# A generic dense even section discovered by simulated annealing.
+5
+6 -2 1 1 1
+-2 6 1 1 1
+1 1 6 -2 -1
+1 1 -2 6 -1
+1 1 -1 -1 6

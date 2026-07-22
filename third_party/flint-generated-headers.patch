@@ -1,0 +1,128 @@
+diff -Nur a/src/config.h b/src/config.h
+--- a/src/config.h	1969-12-31 16:00:00
++++ b/src/config.h	2026-07-22 05:57:39
+@@ -0,0 +1,78 @@
++/* config.h -- internal FLINT build configuration for the Bazel build.
++
++   flint.h includes this header (instead of flint-config.h) when
++   BUILDING_FLINT is defined, i.e. only while compiling FLINT itself.
++   Hand-maintained; injected by third_party/flint-generated-headers.patch.
++   See flint-config.h for the platform assumptions and the list of
++   deliberately disabled features. */
++
++#include "flint-config.h"
++
++/* aligned_alloc(3) is C11 and present on every supported target
++   (macOS >= 10.15, glibc >= 2.16); _aligned_malloc is Windows-only. */
++#define HAVE_ALIGNED_ALLOC 1
++
++#if defined(__has_include)
++# if __has_include(<fenv.h>)
++#  define HAVE_FENV_H 1
++# endif
++# if __has_include(<pthread_np.h>)
++#  define HAVE_PTHREAD_NP_H 1
++# endif
++#else
++# define HAVE_FENV_H 1
++#endif
++
++/* Warning-control pragmas, normally probed by FLINT_CHECK_PRAGMAS in
++   acinclude.m4; the values below are what that probe yields for clang
++   and gcc. Pragmas one compiler does not know stay empty. */
++#if defined(__clang__)
++# define DIAGNOSTIC_PUSH _Pragma("clang diagnostic push")
++# define DIAGNOSTIC_POP _Pragma("clang diagnostic pop")
++# define DIAGNOSTIC_IGNORE_INCOMPATIBLE_FUNCTION_POINTER_TYPES _Pragma("clang diagnostic ignored \"-Wincompatible-function-pointer-types\"")
++# define DIAGNOSTIC_IGNORE_DISCARDED_QUALIFIERS
++# define DIAGNOSTIC_IGNORE_FORMAT _Pragma("clang diagnostic ignored \"-Wformat\"")
++# define DIAGNOSTIC_IGNORE_DANGLING_POINTER
++# define DIAGNOSTIC_IGNORE_CAST_FUNCTION_TYPE _Pragma("clang diagnostic ignored \"-Wcast-function-type\"")
++# define DIAGNOSTIC_IGNORE_OVERLENGTH_STRINGS _Pragma("clang diagnostic ignored \"-Woverlength-strings\"")
++# define DIAGNOSTIC_IGNORE_UNUSED_VARIABLE _Pragma("clang diagnostic ignored \"-Wunused-variable\"")
++# define DIAGNOSTIC_IGNORE_MAYBE_UNINITIALIZED
++#elif defined(__GNUC__)
++# define DIAGNOSTIC_PUSH _Pragma("GCC diagnostic push")
++# define DIAGNOSTIC_POP _Pragma("GCC diagnostic pop")
++# define DIAGNOSTIC_IGNORE_INCOMPATIBLE_FUNCTION_POINTER_TYPES
++# define DIAGNOSTIC_IGNORE_DISCARDED_QUALIFIERS _Pragma("GCC diagnostic ignored \"-Wdiscarded-qualifiers\"")
++# define DIAGNOSTIC_IGNORE_FORMAT _Pragma("GCC diagnostic ignored \"-Wformat\"")
++# define DIAGNOSTIC_IGNORE_DANGLING_POINTER _Pragma("GCC diagnostic ignored \"-Wdangling-pointer\"")
++# define DIAGNOSTIC_IGNORE_CAST_FUNCTION_TYPE _Pragma("GCC diagnostic ignored \"-Wcast-function-type\"")
++# define DIAGNOSTIC_IGNORE_OVERLENGTH_STRINGS _Pragma("GCC diagnostic ignored \"-Woverlength-strings\"")
++# define DIAGNOSTIC_IGNORE_UNUSED_VARIABLE _Pragma("GCC diagnostic ignored \"-Wunused-variable\"")
++# define DIAGNOSTIC_IGNORE_MAYBE_UNINITIALIZED _Pragma("GCC diagnostic ignored \"-Wmaybe-uninitialized\"")
++#else
++# define DIAGNOSTIC_PUSH
++# define DIAGNOSTIC_POP
++# define DIAGNOSTIC_IGNORE_INCOMPATIBLE_FUNCTION_POINTER_TYPES
++# define DIAGNOSTIC_IGNORE_DISCARDED_QUALIFIERS
++# define DIAGNOSTIC_IGNORE_FORMAT
++# define DIAGNOSTIC_IGNORE_DANGLING_POINTER
++# define DIAGNOSTIC_IGNORE_CAST_FUNCTION_TYPE
++# define DIAGNOSTIC_IGNORE_OVERLENGTH_STRINGS
++# define DIAGNOSTIC_IGNORE_UNUSED_VARIABLE
++# define DIAGNOSTIC_IGNORE_MAYBE_UNINITIALIZED
++#endif
++
++/* Optimization-control pragmas: gcc only; the configure probe yields empty
++   definitions for clang. */
++#if !defined(__clang__) && defined(__GNUC__)
++# define PUSH_OPTIONS _Pragma("GCC push_options")
++# define POP_OPTIONS _Pragma("GCC pop_options")
++# define OPTIMIZE_O2 _Pragma("GCC optimize (\"O2\")")
++# define OPTIMIZE_OSIZE _Pragma("GCC optimize (\"Os\")")
++# define OPTIMIZE_UNROLL_LOOPS _Pragma("GCC optimize (\"unroll-loops\")")
++#else
++# define PUSH_OPTIONS
++# define POP_OPTIONS
++# define OPTIMIZE_O2
++# define OPTIMIZE_OSIZE
++# define OPTIMIZE_UNROLL_LOOPS
++#endif
+diff -Nur a/src/flint-config.h b/src/flint-config.h
+--- a/src/flint-config.h	1969-12-31 16:00:00
++++ b/src/flint-config.h	2026-07-22 05:57:22
+@@ -0,0 +1,42 @@
++/* flint-config.h -- FLINT build configuration for the Bazel build.
++
++   Hand-maintained replacement for the configure-generated header; injected
++   into the FLINT source tree by third_party/flint-generated-headers.patch
++   (see MODULE.bazel and third_party/flint.BUILD in the main repository).
++
++   Assumes a 64-bit LP64 target with pthreads and thread-local storage:
++   macOS arm64 and Linux x86-64/aarch64 are covered.
++
++   Deliberate differences from a full autotools build:
++     - FLINT_WANT_ASSEMBLY / FLINT_HAVE_ASSEMBLY_* are off: the Bazel build
++       has no m4 assembly pipeline, so mpn_extras uses FLINT's C paths.
++     - FLINT_HAVE_NATIVE_mpn_* are off: those optional GMP entry points are
++       not guaranteed by the from-source @gmp build; FLINT has C fallbacks.
++     - FLINT_WANT_GMP_INTERNALS is off: no undocumented GMP symbols.
++     - FLINT_HAVE_FFT_SMALL is keyed on __ARM_NEON only (NEON is baseline on
++       aarch64), never on __AVX2__: fft_small sources are only compiled on
++       aarch64 (see flint.BUILD), and -march=native on a modern x86-64 host
++       would otherwise declare entry points that were never built. */
++
++#if !defined(__LP64__)
++# error "this FLINT build configuration requires a 64-bit LP64 target"
++#endif
++
++/* Define according to the ABI FLINT was compiled with */
++#define FLINT_BITS 64
++
++/* Define to enable the use of pthread. */
++#define FLINT_USES_PTHREAD 1
++
++/* Define to enable thread-local storage. */
++#define FLINT_USES_TLS 1
++
++/* Define to use the fft_small module */
++#if defined(__ARM_NEON)
++# define FLINT_HAVE_FFT_SMALL 1
++#endif
++
++/* Define if system is big endian. */
++#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
++# define FLINT_BIG_ENDIAN 1
++#endif

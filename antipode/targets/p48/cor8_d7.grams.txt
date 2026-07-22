@@ -1,0 +1,14 @@
+# sqrt(3) D7, a Conway-Sloane 1982 Cor. 8 complement -- a minimum-6
+# section complement for the P48 ambients (actual Gram; diagonal 6).
+# Generators (paper frame): v_{+-i,+-j} = (+-3^2, 0^46), v* = (-2, 1^14, 0^33),
+# actual inner product = dot/3 (never transcribed -- matches Cor8ComplementGram).
+# dim k = 7, det = 8748; P48 packing dim l = 48 - 7 = 41.
+# center density delta = 3^17 / 2^21.5; = record; sqrt(3)E7 (det 4374) would beat by 41%.
+7
+6 -3 0 0 0 0 0
+-3 6 -3 0 0 0 0
+0 -3 6 -3 0 0 0
+0 0 -3 6 -3 0 0
+0 0 0 -3 6 -3 -3
+0 0 0 0 -3 6 0
+0 0 0 0 -3 0 6
