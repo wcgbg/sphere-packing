@@ -1,6 +1,6 @@
 # Sphere Packing in Dimensions 39 and 43 from the Antipode Construction
 
-The search and verification code behind the [paper](paper/main.pdf): non-lattice packings
+The search and verification code behind the [paper](https://arxiv.org/abs/2607.20359): non-lattice packings
 from the antipode construction over cross-sections of the extremal even
 unimodular 48-dimensional lattices, beating the density records that had stood
 since Conway–Sloane 1982 (*Laminated lattices*, Cor. 8), plus a new best known
@@ -140,3 +140,18 @@ and `antipode::search` for the search half (L4).
 | `cli/verify_main` | independent certificate verifier: rebuilds the ambient, re-verifies everything |
 | `cli/kissing_scan_main` | exact per-sphere contact counts of a certified packing (one minimal-shell sweep) |
 | `cli/describe_cert_main` | prints a certificate's exact paper-facing data, self-contained (ambient G/μ, section Gram, det K = det L, saturation witness, cluster, factored δ²) |
+
+
+## Citation
+
+```bibtex
+@misc{sun2026spherepackingdimensions39,
+      title={Sphere Packing in Dimensions 39 and 43 from the Antipode Construction}, 
+      author={Xiaoming Sun and Chengu Wang},
+      year={2026},
+      eprint={2607.20359},
+      archivePrefix={arXiv},
+      primaryClass={math.MG},
+      url={https://arxiv.org/abs/2607.20359}, 
+}
+```
