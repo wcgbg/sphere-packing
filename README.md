@@ -48,14 +48,21 @@ bazel-bin/antipode/cli/kissing_scan_main <cert.txtpb>
 `verify_main` rebuilds each certificate's ambient lattice from its published
 construction and re-proves every claim (membership, saturation of the section,
 S ⊂ M, β, det L, δ², record comparison) in exact rational arithmetic.
-`describe_cert_main` prints the exact section Gram, cluster distances,
-factored δ², the simplex presentation when the cluster is a dual basis, and
-the embedding witness against the published P48n/P48m catalogue Grams — the
-matrices in the paper are its output. `kissing_scan_main` computes exact
+
+`describe_cert_main` prints everything a third party needs to re-derive the
+claim by hand: the ambient parameters (n, μ, actual Gram G), the section Gram
+with det K and det L, the embedding witness K = T G Tᵀ with the content of T
+that certifies saturation, the cluster distances, the factored δ², the simplex
+presentation when the cluster is a dual basis, and a basis and Gram of L with
+the coset representatives t<sub>i</sub>, enough to rebuild
+A(S) = ∪ᵢ (Zˡ + cᵢ) from the printout. The matrices in the paper are its
+output.
+
+`kissing_scan_main` computes exact
 per-sphere contact counts by one sweep of the ambient's complete
 52,416,000-vector minimal shell.
 
-`sa_search_main` always pools the **complete** minimal shell: for P48 that
+`sa_search_main` always pools the complete minimal shell: for P48 that
 is 52.4M vectors (2.5 GB packed int8), streamed out of the enumeration,
 count-CHECKed against the known kissing number 52,416,000, and cached on
 disk (`--pool_cache_dir`, default `packings_out/pool_cache/`) so the
@@ -70,7 +77,7 @@ probe `//antipode/lattices:p48nm_probe_test`.
 
 ## Find the sphere packings
 
-**Dimension 43** — simulated annealing over 5-tuples of ambient lattice
+**Dimension 43**: simulated annealing over 5-tuples of ambient lattice
 vectors (`sa_search_main`): each proposed tuple is completed to the saturated
 section K = Λ∩U it spans, LLL-reduced, and scored by `simplex_score` (an exact
 δ² lower bound over near-simplex clusters of the dual); top sections are
@@ -84,7 +91,7 @@ bazel build --config=opt //antipode/cli:sa_search_main
 bazel-bin/antipode/cli/sa_search_main --ambient=P48n --ks=5 --pool_cap_per_shell=100000000
 ```
 
-**Dimension 39** — the Conway–Sloane 1982 Cor. 8 complement Grams
+**Dimension 39**: the Conway–Sloane 1982 Cor. 8 complement Grams
 (`antipode/targets/p48/cor8_*.grams.txt`, validated by `targets_test`) are
 realized as saturated sections of P48p/P48q by a depth-first search over a
 pool of minimal vectors (`realize_gram_main`, via `gram_search`); the routine
@@ -98,8 +105,8 @@ bazel-bin/antipode/cli/realize_gram_main --ambient=P48p --target=antipode/target
 ```
 
 Certificates in both dimensions are in `packings_out/candidates/`, where the two packings in the paper are 
-[`P48n-sa-dim43-0.cert.txtpb`](packings_out/candidates/dim43-delta226/P48n-sa-dim43-0.cert.txtpb) and 
-[`P48p-sec-dim39-k9-0.cert.txtpb`](packings_out/candidates/dim39/P48p-sec-dim39-k9-0.cert.txtpb).
+[`P48n-sa-dim43-0.cert.txt`](packings_out/candidates/dim43-delta226/P48n-sa-dim43-0.cert.txt) and 
+[`P48p-sec-dim39-k9-0.cert.txt`](packings_out/candidates/dim39/P48p-sec-dim39-k9-0.cert.txt).
 
 ## Source layout (`antipode/`)
 
@@ -125,11 +132,11 @@ and `antipode::search` for the search half (L4).
 | `core/certificate` | self-contained re-verifiable packing certificates (`*.cert.txtpb`) |
 | `search/cluster_engine` | the general-S maximizer: adjugate dual, realized-β sweep, Tomita max-clique, exact δ² scoring |
 | `search/pools` | packed-int8 pools of ambient vectors in norm shells; deep shells sampled as minimal-vector pair sums; complete shells count-CHECKed against the known kissing number and disk-cached |
-| `search/simplex_score` | fast navigation-time scorer for the simplex shape S = {0} ∪ dual unimodular basis; returns an exact δ² lower bound — final re-scores still go through `cluster_engine` |
+| `search/simplex_score` | fast navigation-time scorer for the simplex shape S = {0} ∪ dual unimodular basis; returns an exact δ² lower bound; final re-scores still go through `cluster_engine` |
 | `search/sa_search` | parallel SA / basin-hopping chains over k-tuples: saturate (`SaturateRowSpan`), LLL-reduce, memoized exact engine score, exact top-list re-scored at full beta cap |
 | `targets/` | the Cor. 8 complement Gram files (dims 39–43 record sections) + the SA-found dim-43 section, validated by `targets_test` |
-| `cli/sa_search_main` | the stochastic search — found the dim-43 packing |
-| `cli/realize_gram_main` | realize prescribed section Grams in an ambient — found the dim-39 packing |
+| `cli/sa_search_main` | the stochastic search; found the dim-43 packing |
+| `cli/realize_gram_main` | realize prescribed section Grams in an ambient; found the dim-39 packing |
 | `cli/verify_main` | independent certificate verifier: rebuilds the ambient, re-verifies everything |
 | `cli/kissing_scan_main` | exact per-sphere contact counts of a certified packing (one minimal-shell sweep) |
-| `cli/describe_cert_main` | prints a certificate's exact paper-facing data (Gram, cluster, factored δ², embedding witness) |
+| `cli/describe_cert_main` | prints a certificate's exact paper-facing data, self-contained (ambient G/μ, section Gram, det K = det L, saturation witness, cluster, factored δ²) |
