@@ -1,0 +1,23 @@
+# proto-file: sphere_packing/core/certificate.proto
+# proto-message: antipode.Certificate
+ambient: "P48p"
+ambient_gram_hash: 2230501889437819671
+dim: 47
+s: 1
+beta: "0"
+det_l: "6"
+delta2: "8862938119652501095929/281474976710656"
+delta_float: 5611.3707320094109
+k_basis {
+  cols: 48
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 0 0 -6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+}
+cluster {
+  cols: 1
+}
+record_relation: "below"
+record_delta2: "3877924263464448622666648186154330754898344901344205917642325627886496385062863/110427941548649020598956093796432407239217743554726184882600387580788736"
+record_source: "cohn.mit.edu sphere-packing table (2026-07)"
+kissing: 23766960
+record_kissing: 23766960
+kissing_record_relation: "equals"

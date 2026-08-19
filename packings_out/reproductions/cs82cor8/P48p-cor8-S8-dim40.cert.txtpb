@@ -1,0 +1,30 @@
+# proto-file: sphere_packing/core/certificate.proto
+# proto-message: antipode.Certificate
+ambient: "P48p"
+ambient_gram_hash: 2230501889437819671
+dim: 40
+s: 1
+beta: "0"
+det_l: "23328"
+delta2: "16677181699666569/35184372088832"
+delta_float: 21.77140354653265
+k_basis {
+  cols: 48
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 0 0 0 -6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 -6 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 -6 0 0 0 0 0 0 0 0 0 0 0 0"
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 -6 0 0 0 0 0 0 0 0 0 0 0"
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 0 0 -6 0 0 0 0 0 0 0 0"
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 -6 0 0 0 0 0 0 0"
+  rows: "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 6 0 0 0 0 0 0 0"
+  rows: "-2 -2 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 -2 0 0 0 0 2 0 2 0 0 2 2 0 0 2 2 0 2 0 2 2 2 2"
+}
+cluster {
+  cols: 8
+}
+record_relation: "equals"
+record_delta2: "16677181699666569/35184372088832"
+record_source: "cohn.mit.edu sphere-packing table (2026-07)"
+kissing: 578368
+record_kissing: 1064368
+kissing_record_relation: "below"
