@@ -221,7 +221,7 @@ re-exported into the root `antipode` namespace, and is the only thing there.
 ## Citation
 
 ```bibtex
-@misc{sun2026spherepackingdimensions39,
+@misc{sun2026spherepackingskissingnumbers,
       title={Sphere Packings and Kissing Numbers in Dimensions 39, 43, and 45 from the Antipode Construction}, 
       author={Xiaoming Sun and Chengu Wang},
       year={2026},
