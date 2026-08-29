@@ -161,6 +161,30 @@ IntMat IntersectOrthogonal(const IntMat &B, const IntMat &C) {
   return out;
 }
 
+IntMat FixedSublattice(const IntMat &B, const IntMat &sigma) {
+  const long n = B.Cols();
+  CHECK_EQ(sigma.Rows(), n);
+  CHECK_EQ(sigma.Cols(), n);
+  IntMat bs(B.Rows(), n);
+  fmpz_mat_mul(bs.raw(), B.raw(), sigma.raw()); // bs = B * sigma
+  // bs = t * B; CHECK-fails unless sigma maps the lattice into itself.
+  return FixedSublatticeOfCoefficientMap(B, CoordinatesInBasis(B, bs));
+}
+
+IntMat FixedSublatticeOfCoefficientMap(const IntMat &B, const IntMat &t) {
+  CHECK_EQ(t.Rows(), B.Rows());
+  CHECK_EQ(t.Cols(), B.Rows());
+  IntMat d(t.Rows(), t.Cols());
+  fmpz_mat_one(d.raw());
+  fmpz_mat_sub(d.raw(), t.raw(), d.raw()); // d = t - I
+  IntMat dt(d.Cols(), d.Rows());
+  fmpz_mat_transpose(dt.raw(), d.raw()); // dt = (t - I)^T
+  const IntMat ker = IntegerKernel(dt);  // rows c with c * (t - I) = 0
+  IntMat out(ker.Rows(), B.Cols());
+  fmpz_mat_mul(out.raw(), ker.raw(), B.raw()); // out = ker * B (to ambient)
+  return out;
+}
+
 RatMat RationalInverse(const IntMat &G) {
   const long n = G.Rows();
   CHECK_EQ(n, G.Cols());

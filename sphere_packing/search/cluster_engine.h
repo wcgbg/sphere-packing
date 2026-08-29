@@ -29,9 +29,10 @@ struct ClusterOptions {
   // it toward mu (M1b retro pass) lets larger non-simplex clusters compete.
   std::optional<Rat> beta_cap;
 
-  // If set, the engine reports whether the best delta^2 beats/ties this record
-  // (compared exactly as rationals). Enables the record-based flags below.
-  std::optional<Factored> record_delta2;
+  // If set, the engine reports whether the best delta^2 beats/ties this delta^2
+  // record (compared exactly as rationals). Enables the delta2_record flags
+  // below.
+  std::optional<Factored> delta2_record;
 
   // A pure speedup for sweeps that only care whether a section reaches a
   // threshold. The engine may stop the beta sweep as soon as no larger beta can
@@ -46,8 +47,8 @@ struct ClusterOptions {
   // smallest norm are kept and Result::truncated is set: the returned delta^2
   // is then a lower bound (a clique in the subset is still a cluster), not
   // the maximum. This bounds the O(|P|^2) distance matrix on the pathological
-  // sections a stochastic search wades through; record claims must re-run
-  // without the cap.
+  // sections a stochastic search wades through; delta^2 record claims must
+  // re-run without the cap.
   long max_points = 0;
 
   // Node budget shared by every max-clique search within one MaximizeCluster
@@ -66,9 +67,9 @@ struct ClusterResult {
   double delta = 0; // sqrt(delta2), display only
   IntMat cluster;   // (s-1) x k integer dual coordinates y_i (origin implicit)
 
-  bool has_record = false;
-  bool beats_record = false;
-  bool ties_record = false;
+  bool has_delta2_record = false;
+  bool beats_delta2_record = false;
+  bool ties_delta2_record = false;
   // Set when max_points truncated the dual point set or max_clique_nodes
   // stopped a clique search; delta2 is then a lower bound on the section's
   // true maximum, not necessarily the maximum itself.

@@ -6,6 +6,8 @@
 
 #include "absl/log/check.h"
 
+#include <bit>
+
 namespace antipode::lattices {
 
 bool InLeech(const IntVec &a) {
@@ -97,6 +99,47 @@ const std::vector<IntVec> &LeechMinimalVectors() {
   static const std::vector<IntVec> v =
       linalg::EnumerateShortVectors(LeechBasis(), Int(32));
   return v;
+}
+
+std::vector<IntVec> LeechSqrt2ERows(int m) {
+  CHECK_GE(m, 6);
+  CHECK_LE(m, 8);
+  // The lexicographically first weight-8 Golay codeword: the coordinates its
+  // bits select carry the sqrt(2)E8 section (leech.h).
+  uint32_t octad = 0;
+  for (uint32_t w : GolayCodewords())
+    if (std::popcount(w) == 8) {
+      octad = w;
+      break;
+    }
+  CHECK_NE(octad, 0u) << "no weight-8 Golay codeword";
+  std::vector<int> pos;
+  for (int i = 0; i < kLeechDim; ++i)
+    if ((octad >> i) & 1u)
+      pos.push_back(i);
+  CHECK_EQ(pos.size(), 8u);
+  // 4 * the E-series simple roots (Bourbaki: the chain a1-a3-a4-...-a8 with a2
+  // attached to a4), so <4a, 4b> = Dot/8 = 2(a,b), the Gram of sqrt(2)E_m.
+  const int kFour[8][8] = {
+      {2, -2, -2, -2, -2, -2, -2, 2}, // a1 = (e1+e8-e2-...-e7)/2
+      {4, 4, 0, 0, 0, 0, 0, 0},       // a2 = e1+e2
+      {-4, 4, 0, 0, 0, 0, 0, 0},      // a3 = e2-e1
+      {0, -4, 4, 0, 0, 0, 0, 0},      // a4 = e3-e2
+      {0, 0, -4, 4, 0, 0, 0, 0},      // a5 = e4-e3
+      {0, 0, 0, -4, 4, 0, 0, 0},      // a6 = e5-e4
+      {0, 0, 0, 0, -4, 4, 0, 0},      // a7 = e6-e5
+      {0, 0, 0, 0, 0, -4, 4, 0},      // a8 = e7-e6
+  };
+  std::vector<IntVec> rows;
+  for (int r = 0; r < m; ++r) {
+    IntVec v(kLeechDim);
+    for (int c = 0; c < 8; ++c)
+      v.Set(pos[c], kFour[r][c]);
+    CHECK(InLeech(v)) << "sqrt(2)E8 row " << r << " is not a Leech vector";
+    CHECK_EQ(Norm2(v), Int(32)) << "sqrt(2)E8 row " << r << " is not minimal";
+    rows.push_back(std::move(v));
+  }
+  return rows;
 }
 
 } // namespace antipode::lattices

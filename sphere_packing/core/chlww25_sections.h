@@ -1,5 +1,5 @@
-// The record packings of Chen, Hu, Li, Wang and Wu (arXiv:2505.02394), from
-// suboptimal sections of the Leech lattice and of P48p.
+// The density-record packings of Chen, Hu, Li, Wang and Wu (arXiv:2505.02394),
+// from suboptimal sections of the Leech lattice and of P48p.
 //
 // See cs96_sections.h for the citation-key convention: Chlww25 is the
 // authors' initials, Chen-Hu-Li-Wang-Wu, the same scheme as Cs82 and Ls71.

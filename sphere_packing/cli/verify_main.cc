@@ -4,13 +4,13 @@
 //
 // A certificate carrying a kissing claim is always checked for internal
 // consistency (the claimed relation against its own point-in-time
-// record_kissing); --check_kissing additionally recounts the claimed packing
+// kissing_record); --kissing additionally recounts the claimed packing
 // kissing number itself against the complete minimal shell, one sweep per
 // ambient (Leech: built in; P48: the pool cache in --pool_cache_dir, built
 // once per machine by build_pool_cache_main).
 //
 //   bazel run -c opt //sphere_packing/cli:verify_main -- \
-//       [--check_kissing] <cert.txtpb> [<cert.txtpb> ...]
+//       [--kissing] <cert.txtpb> [<cert.txtpb> ...]
 #include "sphere_packing/base/exact.h"
 #include "sphere_packing/cli/logging.h"
 #include "sphere_packing/core/certificate.h"
@@ -31,7 +31,7 @@
 #include <utility>
 #include <vector>
 
-ABSL_FLAG(bool, check_kissing, false,
+ABSL_FLAG(bool, kissing, false,
           "Recount each accepted certificate's claimed kissing number "
           "against the complete minimal shell (P48 ambients load the pool "
           "cache from --pool_cache_dir, which must exist -- build it once "
@@ -39,7 +39,7 @@ ABSL_FLAG(bool, check_kissing, false,
           "is only checked for internal consistency.");
 ABSL_FLAG(std::string, pool_cache_dir, "packings_out/pool_cache",
           "Directory of the packed minimal-shell disk cache "
-          "(--check_kissing on P48 ambients).");
+          "(--kissing on P48 ambients).");
 
 namespace antipode::cli {
 namespace {
@@ -47,7 +47,7 @@ namespace {
 // One accepted certificate's kissing claim queued for the recount sweep.
 struct KissingRecount {
   std::string path;
-  long claimed = 0;
+  long claimed_kissing = 0;
   search::ContactJob job;
 };
 
@@ -78,12 +78,12 @@ bool RecountKissing(
     }
     for (size_t i = 0; i < claims.size(); ++i) {
       const long counted = search::PackingKissingNumber(jobs[i]);
-      if (counted == claims[i].claimed) {
+      if (counted == claims[i].claimed_kissing) {
         LOG(INFO) << claims[i].path << ": kissing recount " << counted
                   << " matches the claim";
       } else {
         LOG(ERROR) << claims[i].path << ": REJECT (kissing recount " << counted
-                   << " != claimed " << claims[i].claimed << ")";
+                   << " != claimed " << claims[i].claimed_kissing << ")";
         all_ok = false;
       }
     }
@@ -93,7 +93,7 @@ bool RecountKissing(
 
 int Run(int argc, char **argv) {
   if (argc < 2) {
-    LOG(ERROR) << "usage: verify_main [--check_kissing] <cert.txtpb> ...";
+    LOG(ERROR) << "usage: verify_main [--kissing] <cert.txtpb> ...";
     return 2;
   }
   bool all_ok = true;
@@ -109,9 +109,10 @@ int Run(int argc, char **argv) {
     const bool has_kissing = !cert->kissing_record_relation().empty();
     LOG(INFO) << argv[i] << ": " << (ok ? "ACCEPT" : "REJECT") << " (dim "
               << cert->dim() << ", delta ~ " << cert->delta_float() << ", "
-              << (cert->record_relation().empty() ? "no"
-                                                  : cert->record_relation())
-              << " record"
+              << (cert->delta2_record_relation().empty()
+                      ? "no"
+                      : cert->delta2_record_relation())
+              << " delta^2 record"
               << (has_kissing ? std::format(", kissing {} {} kissing record",
                                             cert->kissing(),
                                             cert->kissing_record_relation())
@@ -119,18 +120,18 @@ int Run(int argc, char **argv) {
               << ")";
     all_ok &= ok;
     if (ok && has_kissing) {
-      if (absl::GetFlag(FLAGS_check_kissing)) {
+      if (absl::GetFlag(FLAGS_kissing)) {
         core::PackingSpec c = core::SpecFromCertificate(*cert);
         KissingRecount kr;
         kr.path = argv[i];
-        kr.claimed = cert->kissing();
+        kr.claimed_kissing = cert->kissing();
         kr.job = search::MakeContactJob(c.k_basis, c.scale, c.s_points, c.mu,
                                         c.beta);
         recount[cert->ambient()].push_back(std::move(kr));
       } else {
         LOG(INFO) << argv[i]
                   << ": kissing count not recounted (rerun with "
-                     "--check_kissing to sweep the minimal shell)";
+                     "--kissing to sweep the minimal shell)";
       }
     }
   }
@@ -143,8 +144,7 @@ int Run(int argc, char **argv) {
 } // namespace antipode::cli
 
 int main(int argc, char **argv) {
-  absl::SetProgramUsageMessage(
-      "verify_main [--check_kissing] <cert.txtpb> ...");
+  absl::SetProgramUsageMessage("verify_main [--kissing] <cert.txtpb> ...");
   // ParseCommandLine returns argv[0] plus the surviving positional args --
   // the cert paths Run iterates over.
   std::vector<char *> args = absl::ParseCommandLine(argc, argv);

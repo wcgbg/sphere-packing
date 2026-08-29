@@ -5,6 +5,7 @@
 
 #include "sphere_packing/base/exact.h"
 
+#include <cstdint>
 #include <string>
 
 namespace antipode::lattices {

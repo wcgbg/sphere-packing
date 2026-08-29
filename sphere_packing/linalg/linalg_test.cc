@@ -90,6 +90,39 @@ TEST(Linalg, KernelTwiceSaturates) {
   EXPECT_EQ(HermiteBasis(sat), HermiteBasis(expect));
 }
 
+TEST(Linalg, FixedSublatticeCoordinateCycle) {
+  // Z^3 under the coordinate 3-cycle: fixed sublattice Z(1,1,1).
+  IntMat sigma = {{0, 1, 0}, {0, 0, 1}, {1, 0, 0}};
+  IntMat f = FixedSublattice(Identity(3), sigma);
+  ASSERT_EQ(f.Rows(), 1);
+  EXPECT_EQ(HermiteBasis(f), HermiteBasis(IntMat{{1, 1, 1}}));
+}
+
+TEST(Linalg, FixedSublatticeSigns) {
+  IntMat swap = {{0, 1}, {1, 0}};
+  EXPECT_EQ(HermiteBasis(FixedSublattice(Identity(2), swap)),
+            HermiteBasis(IntMat{{1, 1}}));
+  IntMat signed_swap = {{0, -1}, {-1, 0}};
+  EXPECT_EQ(HermiteBasis(FixedSublattice(Identity(2), signed_swap)),
+            HermiteBasis(IntMat{{1, -1}}));
+  IntMat minus = {{-1, 0}, {0, -1}};
+  EXPECT_TRUE(FixedSublattice(Identity(2), minus).Empty());
+  EXPECT_EQ(FixedSublattice(Identity(2), Identity(2)).Rows(), 2);
+}
+
+TEST(Linalg, FixedSublatticeIsSaturatedInLattice) {
+  // In 2Z^2 the swap fixes (2,2): saturation is in Lambda, not in Z^n.
+  IntMat b = {{2, 0}, {0, 2}};
+  IntMat swap = {{0, 1}, {1, 0}};
+  EXPECT_EQ(HermiteBasis(FixedSublattice(b, swap)),
+            HermiteBasis(IntMat{{2, 2}}));
+  // Coefficient-space view: the kernel is the full fixed lattice, so a
+  // vector fixed by sigma that lies in Lambda is always found.
+  IntMat b2 = {{1, 1}, {0, 2}}; // index-2 sublattice of Z^2 containing (1,1)
+  EXPECT_EQ(HermiteBasis(FixedSublattice(b2, swap)),
+            HermiteBasis(IntMat{{1, 1}}));
+}
+
 TEST(Linalg, SaturateRowSpanBasic) {
   // Index-2 sublattice of Z*(1,2) saturates to Z*(1,2).
   IntMat sat = SaturateRowSpan({{2, 4}});

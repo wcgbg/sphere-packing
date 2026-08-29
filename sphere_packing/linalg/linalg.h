@@ -73,6 +73,21 @@ IntMat IntegerKernel(const IntMat &A);
 // used for both L = Lambda intersect V and K = Lambda intersect U.
 IntMat IntersectOrthogonal(const IntMat &B, const IntMat &C);
 
+// Basis of the fixed sublattice { x in Lattice(rows of B) : x * sigma == x }
+// of an integer matrix sigma acting on row vectors that maps the lattice into
+// itself (CHECK-fails otherwise). With T = CoordinatesInBasis(B, B*sigma), a
+// vector c*B is fixed iff c*(T - I) = 0, so the fixed sublattice is
+// IntegerKernel((T - I)^T) * B -- the FULL kernel lattice, hence saturated
+// (Lambda cap Fix(sigma), not a finite-index sublattice). Returned in
+// ambient coordinates, 0 x n when only the origin is fixed.
+IntMat FixedSublattice(const IntMat &B, const IntMat &sigma);
+
+// The same fixed sublattice for an automorphism given on COEFFICIENT rows:
+// T is the integer matrix with B * sigma = T * B (row i of T = coordinates
+// of the image of basis vector i), as catalogue automorphisms are published.
+// Returns IntegerKernel((T - I)^T) * B, in ambient coordinates.
+IntMat FixedSublatticeOfCoefficientMap(const IntMat &B, const IntMat &T);
+
 // Rational inverse of a square nonsingular integer matrix (fmpq_mat_inv).
 RatMat RationalInverse(const IntMat &G);
 

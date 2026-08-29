@@ -122,6 +122,55 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "chain_sections",
+    srcs = ["chain_sections.cc"],
+    hdrs = ["chain_sections.h"],
+    deps = [
+        ":packing",
+        ":realize_section",
+        ":section_spec",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/lattices:p48nm",
+        "//sphere_packing/lattices:p48pq",
+        "//sphere_packing/lattices:ternary_codes",
+        "//sphere_packing/linalg",
+        "//sphere_packing/linalg:lattice_ops",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+    ],
+)
+
+cc_test(
+    name = "chain_targets_test",
+    srcs = ["chain_targets_test.cc"],
+    deps = [
+        ":chain_sections",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/base:published_records",
+        "//sphere_packing/linalg",
+        "//sphere_packing/linalg:lattice_ops",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "chain_sections_test",
+    # Builds P48p (~30 s of BKZ) plus four deep-section BuildPackings.
+    timeout = "moderate",
+    srcs = ["chain_sections_test.cc"],
+    deps = [
+        ":chain_sections",
+        ":packing",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/lattices:p48nm",
+        "//sphere_packing/lattices:p48pq",
+        "//sphere_packing/lattices:ternary_codes",
+        "//sphere_packing/linalg",
+        "@googletest//:gtest_main",
+    ],
+)
+
 cc_test(
     name = "cs82_cor8_targets_test",
     srcs = ["cs82_cor8_targets_test.cc"],

@@ -1,6 +1,6 @@
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 
-# L4 (search): the record-search machinery -- cluster engine, section search,
+# L4 (search): the record-search machinery (delta^2 and kissing) -- cluster engine, section search,
 # section realization, shell pools. Namespace antipode::search. May depend on
 # base, linalg, lattices, core; visible only to cli.
 package(default_visibility = ["//sphere_packing:cli_only"])

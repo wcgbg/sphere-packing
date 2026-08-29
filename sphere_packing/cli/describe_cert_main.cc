@@ -200,35 +200,39 @@ void Describe(const std::string &path) {
             << "\n";
   std::cout << "delta   = " << delta2.ToStringSqrt() << " = "
             << std::sqrt(delta2.ToDouble()) << "\n";
-  if (cert->record_relation() == "beats") {
-    Factored rec = Factored::FromRat(Rat(cert->record_delta2()));
+  if (cert->delta2_record_relation() == "beats") {
+    Factored delta2_rec = Factored::FromRat(Rat(cert->delta2_record()));
     Factored ratio2 = delta2;
-    ratio2 /= rec;
-    std::cout << "certificate record baseline delta = " << rec.ToStringSqrt()
-              << " = " << std::sqrt(rec.ToDouble())
+    ratio2 /= delta2_rec;
+    std::cout << "certificate delta^2 record baseline delta = "
+              << delta2_rec.ToStringSqrt() << " = "
+              << std::sqrt(delta2_rec.ToDouble())
               << ", ratio = " << std::sqrt(ratio2.ToDouble()) << "\n";
   }
   // The certificate's baseline is point-in-time (it may be an earlier find of
   // this project); also compare against the published table.
-  if (auto pub = base::RecordDelta2(cert->dim()); pub.has_value()) {
+  if (auto pub_delta2 = base::RecordDelta2(cert->dim());
+      pub_delta2.has_value()) {
     Factored ratio2 = delta2;
-    ratio2 /= *pub;
-    std::cout << "published record delta (prev_results table) = "
-              << pub->ToStringSqrt() << " = " << std::sqrt(pub->ToDouble())
+    ratio2 /= *pub_delta2;
+    std::cout << "published delta^2 record delta (published_records table) = "
+              << pub_delta2->ToStringSqrt() << " = "
+              << std::sqrt(pub_delta2->ToDouble())
               << ", ratio = " << std::sqrt(ratio2.ToDouble()) << "\n";
   }
 
   // The kissing claim, when present (recount it with verify_main
-  // --check_kissing; the claim's baseline is point-in-time like the density
+  // --kissing; the claim's baseline is point-in-time like the density
   // one, so today's table is shown beside it).
   if (!cert->kissing_record_relation().empty()) {
     std::cout << "kissing = " << cert->kissing() << " ("
               << cert->kissing_record_relation()
               << " the certificate's kissing record baseline "
-              << cert->record_kissing() << ")\n";
-    if (auto pub = base::RecordKissing(cert->dim()); pub.has_value())
-      std::cout << "published kissing record (prev_results table) = " << *pub
-                << "\n";
+              << cert->kissing_record() << ")\n";
+    if (auto pub_kissing = base::RecordKissing(cert->dim());
+        pub_kissing.has_value())
+      std::cout << "published kissing record (published_records table) = "
+                << *pub_kissing << "\n";
   }
 
   // The ambient lattice itself. The section data above is only as strong as

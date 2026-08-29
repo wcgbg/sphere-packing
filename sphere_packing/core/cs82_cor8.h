@@ -42,10 +42,4 @@ IntMat Cs82Cor8AnBasis(int k);
 IntMat Cs82Cor8DnBasis(int k);
 IntMat Cs82Cor8SnBasis(int k);
 
-// The Hermite-bound floor targets: the actual Gram of sqrt(3) times E6, E7, E8
-// for k = 6, 7, 8 (determinants 2187, 4374, 6561), the unique
-// minimum-determinant k-dimensional lattices of minimal norm 6. Realizing one
-// as a saturated section of a P48 ambient would set a dim 48-k record.
-IntMat FloorTargetGram(int k);
-
 } // namespace antipode::core

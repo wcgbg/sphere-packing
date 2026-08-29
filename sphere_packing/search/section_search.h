@@ -16,11 +16,11 @@
 // Acceptance is simulated annealing on log delta^2 with geometric cooling and
 // restart on stagnation. Navigation scoring uses the cheap exact simplex
 // scorer (SimplexScore: unimodular dual-basis greedy + prefix fallback,
-// tuned for the s = k+1 simplex shape of every dim 43-47 record); every nav
-// score is an exact rational lower bound for its section, and the distinct
+// tuned for the s = k+1 simplex shape of every dim 43-47 delta^2 record); every
+// nav score is an exact rational lower bound for its section, and the distinct
 // best sections are re-scored by the full cluster engine without truncation
 // before anything is reported. Doubles decide only annealing acceptance --
-// never a record claim. Chains run open-ended (chain 0, 1, 2, ... until
+// never a delta^2 record claim. Chains run open-ended (chain 0, 1, 2, ... until
 // RequestStop) unless chain_indices lists an exact set to run.
 #pragma once
 
@@ -103,14 +103,14 @@ struct ScoredSection {
                   // origin implicit); empty until the final re-score fills it
   Rat scored_beta_cap;    // the cap the score was computed under
   bool truncated = false; // score is a truncated lower bound, not the maximum
-  bool beats_record = false;
-  bool ties_record = false;
+  bool beats_delta2_record = false;
+  bool ties_delta2_record = false;
 };
 
 struct SectionSearchResult {
   int dim = 0;       // l = n - k
-  Rat record_delta2; // the record to beat (published_records; must be
-                     // tabulated)
+  Rat delta2_record; // the delta^2 record to beat (published_records;
+                     // must be tabulated)
 
   // Top distinct sections, best delta^2 first, re-scored at final_beta_cap
   // with no truncation (exact maxima for those sections).
@@ -147,7 +147,7 @@ bool StopRequested();
 // indices off a shared atomic counter); deterministic per (seed, chains,
 // options) up to ordering of ties in the top list, and up to where a
 // RequestStop() cut a run short. CHECK-fails if dimension n - k has no
-// tabulated record.
+// tabulated delta^2 record.
 SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
                                      const ShellPool &pool,
                                      const SectionSearchOptions &opts);

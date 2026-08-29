@@ -56,5 +56,23 @@ TEST(P48nm, P48mBasisRealizesCatalogueGram) {
 // dwarfs every other test in the suite. The probe lives in p48nm_probe_test
 // (manual), mirroring the P48p/P48q and Gamma72 trust models.
 
+// The embedded order-3 automorphism of P48n: preserves the catalogue Gram,
+// has order exactly 3 and a 16-dimensional fixed space (all CHECKed by the
+// accessor), and its fixed lattice in the coordinatized P48n is 3-elementary
+// of determinant 3^16 (the E8 + E8 structure is checked in
+// core/chain_sections_test).
+TEST(P48nm, P48nOrder3Automorphism) {
+  const IntMat &h = P48nOrder3Automorphism();
+  ASSERT_EQ(h.Rows(), 48);
+  const Extremal48 p48n = BuildP48n();
+  const IntMat f = linalg::FixedSublatticeOfCoefficientMap(p48n.basis, h);
+  ASSERT_EQ(f.Rows(), 16);
+  const IntMat g = linalg::ActualGram(f, p48n.scale);
+  EXPECT_EQ(linalg::Det(g), IPow(Int(3), 16));
+  for (int i = 0; i < 16; ++i)
+    for (int j = 0; j < 16; ++j)
+      EXPECT_EQ(g(i, j) % Int(3), Int(0));
+}
+
 } // namespace
 } // namespace antipode::lattices

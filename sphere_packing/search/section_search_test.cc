@@ -1,8 +1,8 @@
 // M4 tests: shell pools, saturation self-repair, engine truncation, and the
 // search-power regression -- annealing chains rediscover the published optima
-// from cold starts. The records in prev_results already ARE the published
-// antipode packings in dims 23-19 (A23, V22-tying, A21, A20, A19), so
-// "rediscovered" is exactly "ties (or beats) the record".
+// from cold starts. The delta^2 records in published_records already ARE the
+// published antipode packings in dims 23-19 (A23, V22-tying, A21, A20, A19), so
+// "rediscovered" is exactly "ties (or beats) the delta^2 record".
 #include "sphere_packing/search/section_search.h"
 
 #include "sphere_packing/base/exact.h"
@@ -157,10 +157,10 @@ TEST(ClusterEngine, MaxPointsTruncationIsALowerBound) {
   EXPECT_GE(ccut.s, 1);
 }
 
-// The published packing in each of these dimensions IS the tabulated record,
-// so rediscovery = tying it (beating it would be a new record; flagged, and
-// the campaign binary would certify it).
-void ExpectRediscovers(int k, long iters, int chains) {
+// The published packing in each of these dimensions IS the tabulated delta^2
+// record, so rediscovery = tying it (beating it would be a new record; flagged,
+// and the campaign binary would certify it).
+void ExpectRediscoversDelta2Record(int k, long iters, int chains) {
   SectionSearchOptions opts;
   opts.k = k;
   opts.iters = iters;
@@ -172,24 +172,30 @@ void ExpectRediscovers(int k, long iters, int chains) {
   const SectionSearchResult res = RunSectionSearch(Leech(), TestPool(), opts);
   ASSERT_FALSE(res.top.empty());
   const ScoredSection &best = res.top[0];
-  EXPECT_TRUE(best.ties_record || best.beats_record)
+  EXPECT_TRUE(best.ties_delta2_record || best.beats_delta2_record)
       << "dim " << res.dim
-      << ": best delta = " << std::sqrt(best.delta2.get_d()) << " vs record "
-      << std::sqrt(res.record_delta2.get_d()) << " (s = " << best.s
-      << ", beta = " << best.beta.get_str() << ")";
-  if (best.beats_record)
+      << ": best delta = " << std::sqrt(best.delta2.get_d())
+      << " vs delta^2 record " << std::sqrt(res.delta2_record.get_d())
+      << " (s = " << best.s << ", beta = " << best.beta.get_str() << ")";
+  if (best.beats_delta2_record)
     ADD_FAILURE()
         << "dim " << res.dim
-        << ": the section search BEAT the record in a unit test -- run "
+        << ": the section search BEAT the delta^2 record in a unit test -- run "
            "binary and certify this: delta^2 = "
         << best.delta2.get_str();
 }
 
-TEST(SectionSearch, RediscoversA23) { ExpectRediscovers(1, 200, 2); }
+TEST(SectionSearch, RediscoversA23) {
+  ExpectRediscoversDelta2Record(1, 200, 2);
+}
 
-TEST(SectionSearch, RediscoversV22) { ExpectRediscovers(2, 1500, 4); }
+TEST(SectionSearch, RediscoversV22) {
+  ExpectRediscoversDelta2Record(2, 1500, 4);
+}
 
-TEST(SectionSearch, RediscoversA21) { ExpectRediscovers(3, 1000, 4); }
+TEST(SectionSearch, RediscoversA21) {
+  ExpectRediscoversDelta2Record(3, 1000, 4);
+}
 
 TEST(SectionSearch, StatsAndMemoBehave) {
   SectionSearchOptions opts;
@@ -218,7 +224,7 @@ TEST(SectionSearch, StatsAndMemoBehave) {
   // CertifyFind and its kissing claims rely on).
   ClusterOptions copts;
   copts.beta_cap = res.top[0].scored_beta_cap;
-  copts.record_delta2 = base::RecordDelta2(res.dim);
+  copts.delta2_record = base::RecordDelta2(res.dim);
   copts.max_points = opts.final_max_points;
   copts.max_clique_nodes = opts.final_clique_nodes;
   const ClusterResult r =

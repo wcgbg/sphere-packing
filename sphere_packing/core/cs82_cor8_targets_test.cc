@@ -1,8 +1,9 @@
 // M9a: the Cor. 8 complement chain and the Hermite-floor targets, validated
 // without building any ambient. Determinants, minimal norms, and the exact
 // delta^2 identity delta^2(dim 48-k) = (3/2)^(48-k) / det(complement) against
-// the Conway-Sloane 1982 record values (hardcoded literals, not prev_results
-// relations, so adopting a new record into the table cannot rot this test).
+// the Conway-Sloane 1982 delta^2 record values (hardcoded literals, not
+// published_records relations, so adopting a new record into the table cannot
+// rot this test).
 #include "sphere_packing/base/exact.h"
 #include "sphere_packing/base/published_records.h"
 #include "sphere_packing/core/cs82_cor8.h"
@@ -48,12 +49,6 @@ TEST(Cs82Cor8Targets, BasesMatchGrams) {
         << "S" << k;
 }
 
-TEST(Cs82Cor8Targets, FloorDeterminants) {
-  EXPECT_EQ(linalg::Det(FloorTargetGram(6)), Int(2187)); // sqrt(3) E6 = 3^7
-  EXPECT_EQ(linalg::Det(FloorTargetGram(7)), Int(4374)); // sqrt(3) E7 = 2*3^7
-  EXPECT_EQ(linalg::Det(FloorTargetGram(8)), Int(6561)); // sqrt(3) E8 = 3^8
-}
-
 // Every target is an even lattice with minimal norm exactly 6: the diagonal is
 // even, no nonzero vector has norm <= 4 (even, so this is min > 4), and the
 // basis itself provides norm-6 vectors.
@@ -63,7 +58,6 @@ TEST(Cs82Cor8Targets, MinNormExactlySix) {
       Cs82Cor8DnGram(3),  Cs82Cor8DnGram(4),  Cs82Cor8DnGram(5),
       Cs82Cor8DnGram(6),  Cs82Cor8DnGram(7),  Cs82Cor8SnGram(7),
       Cs82Cor8SnGram(8),  Cs82Cor8SnGram(9),  Cs82Cor8SnGram(10),
-      FloorTargetGram(6), FloorTargetGram(7), FloorTargetGram(8),
   };
   for (const IntMat &g : targets) {
     bool has_norm6_diag = false;
@@ -79,9 +73,10 @@ TEST(Cs82Cor8Targets, MinNormExactlySix) {
 }
 
 // delta^2(dim 48-k) = (3/2)^(48-k) / det(complement), by Thm 4 (det E = det F)
-// and min(E) >= min(P48p) = 6. The right-hand sides are the Cor. 8 record
-// values, matching prev_results today; assert the identity against hardcoded
-// literals and only >= against the live table (records can only improve).
+// and min(E) >= min(P48p) = 6. The right-hand sides are the Cor. 8 delta^2
+// record values, matching published_records today; assert the identity against
+// hardcoded literals and only >= against the live table (delta^2 records can
+// only improve).
 TEST(Cs82Cor8Targets, ThresholdsMatchCs82Cor8Delta2) {
   struct Row {
     IntMat g;
@@ -114,9 +109,9 @@ TEST(Cs82Cor8Targets, ThresholdsMatchCs82Cor8Delta2) {
     const int l = 48 - static_cast<int>(r.g.Rows());
     Factored delta2 = Factored::FromRat(RPow(Rat(3, 2), l) / Rat(r.det));
     EXPECT_EQ(delta2, r.lit) << "dim " << l;
-    auto prev = base::RecordDelta2(l);
-    ASSERT_TRUE(prev.has_value()) << "dim " << l;
-    EXPECT_GE(prev->ToRat(), r.lit.ToRat()) << "dim " << l;
+    auto delta2_record = base::RecordDelta2(l);
+    ASSERT_TRUE(delta2_record.has_value()) << "dim " << l;
+    EXPECT_GE(delta2_record->ToRat(), r.lit.ToRat()) << "dim " << l;
   }
 }
 

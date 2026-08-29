@@ -56,7 +56,15 @@ const std::vector<CenterDensityRow> &CenterDensityTable() {
       {35, {{2, 3}}},
       {36, {{2, 36}, {3, -20}}},
       {37, {{2, 5}}},
+      // dim 38: SPLAG 3rd ed. p. xxxvii.
+      // J. H. Conway and N. J. A. Sloane, Sphere packings,
+      // lattices and groups, third edition, Grundlehren der
+      // Mathematischen Wissenschaften 290, Springer-Verlag, New
+      // York, 1999, doi:10.1007/978-1-4757-6568-7.
       {38, {{2, 6}}},
+      // dim 39-43: CS82 Cor8.
+      // J. H. Conway and N. J. A. Sloane, Laminated lattices, Ann.
+      // of Math. (2) 116 (1982), 593–620, doi:10.2307/2007025.
       {39, {{2, -41}, {3, 32}, {7, -1}}},
       {40, {{2, -45}, {3, 34}}},
       {41, {{2, -43}, {3, 34}}},
@@ -75,7 +83,7 @@ const std::vector<CenterDensityRow> &CenterDensityTable() {
 // https://cohn.mit.edu/kissing-numbers/ , except dims 42-47, where the
 // certified Conway-Sloane 1982 Cor. 8 bare sections of P48p exceed that
 // column (cs82_cor8_main, certificates in packings_out/reproductions/
-// cs82cor8/, each recounted by verify_main --check_kissing). long is 64-bit
+// cs82cor8/, each recounted by verify_main --kissing). long is 64-bit
 // on every supported platform (LP64), so the dim-72 value fits.
 const std::vector<std::pair<int, long>> &KissingTable() {
   // clang-format off

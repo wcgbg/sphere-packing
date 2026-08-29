@@ -24,11 +24,11 @@ Certificate::Matrix MatToProto(const IntMat &m);
 IntMat MatFromProto(const Certificate::Matrix &m);
 
 // Builds a certificate from a verified construction. The cluster coordinates
-// are y_ij = <u_i, k_j>_actual, exact integers for u_i in M = K*. The record
-// relation is computed against prev_results. When `packing_kissing` is set
-// (the packing kissing number, max per-sphere contacts over all translates --
-// see search/contacts.h) the kissing claim fields are filled against
-// RecordKissing, which must be tabulated for the dimension.
+// are y_ij = <u_i, k_j>_actual, exact integers for u_i in M = K*. The delta^2
+// record relation is computed against published_records. When `packing_kissing`
+// is set (the packing kissing number, max per-sphere contacts over all
+// translates -- see search/contacts.h) the kissing claim fields are filled
+// against RecordKissing, which must be tabulated for the dimension.
 Certificate MakeCertificate(const PackingSpec &c, const Packing &r,
                             const std::string &ambient,
                             std::optional<long> packing_kissing = std::nullopt);
@@ -44,7 +44,7 @@ Certificate MakeCertificate(const PackingSpec &c, const Packing &r,
 //
 // So the stem is <ambient>-<hash>, where <hash> is an FNV-1a digest of the
 // four fields that identify the packing: ambient, dim, the section basis and
-// the cluster. Deliberately NOT record_delta2 or the kissing fields -- those
+// the cluster. Deliberately NOT delta2_record or the kissing fields -- those
 // are point-in-time claims, and a name that moved when the record table moved
 // would defeat the purpose.
 std::string CertificateBasename(const Certificate &cert);
@@ -52,8 +52,8 @@ std::string CertificateBasename(const Certificate &cert);
 void WriteCertificate(const std::string &path, const Certificate &cert);
 
 // Parses a certificate file; nullopt on malformed input (text-proto parse
-// failure, missing matrices, malformed numerals, or a record_delta2 whose
-// presence disagrees with record_relation's).
+// failure, missing matrices, malformed numerals, or a delta2_record whose
+// presence disagrees with delta2_record_relation's).
 std::optional<Certificate> ReadCertificate(const std::string &path);
 
 // Rebuilds the PackingSpec a certificate describes: the named ambient
@@ -66,9 +66,11 @@ PackingSpec SpecFromCertificate(const Certificate &cert);
 // Rebuilds the named ambient from scratch, reconstructs S from the dual
 // coordinates, re-runs the full construction verification (saturation,
 // S subset M, det L, exact delta^2 -- all the BuildPacking checks) and
-// re-derives the record relation from prev_results. Returns true iff every
-// check passes; mismatches are logged. Structural violations (e.g. a
-// non-saturated section) CHECK-fail inside BuildPacking.
+// re-derives both record relations against the certificate's OWN delta2_record
+// and kissing_record (point-in-time; drift against today's published_records is
+// only logged). Returns true iff every check passes; mismatches are logged.
+// Structural violations (e.g. a non-saturated section) CHECK-fail inside
+// BuildPacking.
 bool VerifyCertificate(const Certificate &cert);
 
 } // namespace antipode::core

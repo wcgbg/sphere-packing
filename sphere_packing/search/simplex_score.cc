@@ -91,9 +91,9 @@ void ApplyTransform(const Move &m, IntMat *U) {
 
 // First-improvement descent on BNum over single moves and, at depth-1
 // fixpoints, ordered move pairs. Depth 2 is required: the raw adjugate of
-// the dim-43 record section is a strict local minimum of the single-move
-// neighborhood (b = 1876) whose optimum (b = 1141, beta = 163/560) is one
-// composite move away. Every acceptance strictly decreases the positive
+// the dim-43 delta^2 record section is a strict local minimum of the
+// single-move neighborhood (b = 1876) whose optimum (b = 1141, beta = 163/560)
+// is one composite move away. Every acceptance strictly decreases the positive
 // integer b, so the walk terminates; max_moves only bounds junk sections.
 void GreedyDescend(IntMat *G, IntMat *U, long max_moves) {
   const std::vector<Move> moves = MoveList(G->Rows());
@@ -238,7 +238,7 @@ SimplexResult SimplexScore(const IntMat &k_gram, const Rat &mu, int l,
 
   // Identity seed, always: kg arrives LLL-reduced (Saturate), and its dual
   // basis is (close to) the simplex shape on every known optimum -- the
-  // reduced seed alone would miss the dim-43 record.
+  // reduced seed alone would miss the dim-43 delta^2 record.
   IntMat g1 = A;
   IntMat u1 = IntMat::Identity(k);
   GreedyDescend(&g1, &u1, opts.max_moves);

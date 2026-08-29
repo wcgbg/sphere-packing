@@ -1,7 +1,7 @@
 // Reproduces the sphere packings of Conway-Sloane 1982 (Laminated Lattices),
 // Corollary 8: the sections of P48p orthogonal to sqrt(3)A1, A2, A3,
 // sqrt(3)D4..D7 and S7..S10 -- packing dimensions 47..38 (n = 1..10, with
-// both classes in dimension 41), the 1982 records in dimensions 43..39.
+// both classes in dimension 41), the 1982 delta^2 records in dimensions 43..39.
 //
 // The complements are constructed directly in the frame of the corollary's
 // proof (its reference [26] = Leech-Sloane 1971 builds P48p exactly as this
@@ -21,14 +21,13 @@
 //   bazel-bin/sphere_packing/cli/cs82_cor8_main   # from the repo root
 
 #include "sphere_packing/base/exact.h"
+#include "sphere_packing/cli/emit_packing.h"
 #include "sphere_packing/cli/logging.h"
 #include "sphere_packing/core/certificate.h"
 #include "sphere_packing/core/cs82_cor8.h"
 #include "sphere_packing/core/packing.h"
 #include "sphere_packing/lattices/ambients.h"
 #include "sphere_packing/lattices/p48pq.h"
-#include "sphere_packing/search/contacts.h"
-#include "sphere_packing/search/shell_pool.h"
 
 #include "absl/flags/flag.h"
 #include "absl/flags/parse.h"
@@ -36,7 +35,6 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 
-#include <filesystem>
 #include <format>
 #include <optional>
 #include <string>
@@ -72,31 +70,6 @@ bool ReportRow(const core::PackingSpec &c, const core::Packing &r,
   return r.all_match;
 }
 
-// Counts every packing's exact kissing number in one sweep of the complete
-// P48p minimal shell (the disk cache). Returns them in construction order.
-std::vector<long>
-CountKissing(const std::vector<core::PackingSpec> &constructions) {
-  const lattices::Ambient &amb = lattices::GetAmbient("P48p");
-  std::vector<search::ContactJob> jobs;
-  jobs.reserve(constructions.size());
-  for (const core::PackingSpec &c : constructions)
-    jobs.push_back(
-        search::MakeContactJob(c.k_basis, c.scale, c.s_points, c.mu, c.beta));
-  const Int mu_scaled = lattices::ScaledMinNorm(amb);
-  search::ShellPool pool = search::LoadShellCache(
-      search::ShellCachePath(absl::GetFlag(FLAGS_pool_cache_dir), amb.name),
-      lattices::AmbientGramHash(*amb.basis), mu_scaled, amb.num_minimal_vectors,
-      static_cast<int>(amb.basis->Cols()));
-  LOG(INFO) << "scanning " << pool.size() << " P48p minimal vectors for "
-            << jobs.size() << " packing(s)";
-  search::ScanMinimalShell(pool, amb.num_minimal_vectors, jobs);
-  std::vector<long> kissing;
-  kissing.reserve(jobs.size());
-  for (const search::ContactJob &job : jobs)
-    kissing.push_back(search::PackingKissingNumber(job));
-  return kissing;
-}
-
 } // namespace
 } // namespace antipode::cli
 
@@ -130,7 +103,8 @@ int main(int argc, char **argv) {
   std::vector<long> kissing(constructions.size(), -1);
   if (count_kissing) {
     LOG(INFO) << "counting exact kissing numbers...";
-    kissing = CountKissing(constructions);
+    kissing = CountKissing(amb, constructions,
+                           absl::GetFlag(FLAGS_pool_cache_dir));
   }
 
   LOG(INFO) << std::format(kRowFormat, "packing", "l", "detL", "delta",
@@ -138,14 +112,14 @@ int main(int argc, char **argv) {
   LOG(INFO) << std::string(90, '-');
 
   bool all_ok = true;
-  std::filesystem::create_directories(output_dir);
   for (size_t i = 0; i < constructions.size(); ++i) {
     const std::optional<long> kiss =
         count_kissing ? std::optional<long>(kissing[i]) : std::nullopt;
     all_ok &= ReportRow(constructions[i], results[i], kiss);
-    core::WriteCertificate(
-        output_dir + "/" + constructions[i].name + ".cert.txtpb",
-        core::MakeCertificate(constructions[i], results[i], "P48p", kiss));
+    // A fixed enumeration from a paper keeps its human index, so that
+    // (ambient, paper, section, dim) stays a coordinate a reader can check.
+    EmitCertificate(constructions[i], results[i], amb.name, kiss, output_dir,
+                    constructions[i].name);
   }
 
   LOG(INFO) << "Certificates written to " << output_dir << "/";

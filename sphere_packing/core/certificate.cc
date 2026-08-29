@@ -18,19 +18,19 @@
 namespace antipode::core {
 namespace {
 
-// Relation of delta2 to today's tabulated record; "" (and *record_delta2 = 0)
-// when the dimension has no tabulated record.
-std::string RelationAgainstRecord(const Rat &delta2, int dim,
-                                  Rat *record_delta2) {
-  auto rec = base::RecordDelta2(dim);
-  if (!rec.has_value()) {
-    *record_delta2 = 0;
+// Relation of delta2 to today's tabulated delta^2 record; "" (and
+// *delta2_record = 0) when the dimension has no tabulated delta^2 record.
+std::string RelationAgainstDelta2Record(const Rat &delta2, int dim,
+                                        Rat *delta2_record) {
+  auto delta2_rec = base::RecordDelta2(dim);
+  if (!delta2_rec.has_value()) {
+    *delta2_record = 0;
     return "";
   }
-  *record_delta2 = rec->ToRat();
-  if (delta2 > *record_delta2)
+  *delta2_record = delta2_rec->ToRat();
+  if (delta2 > *delta2_record)
     return "beats";
-  if (delta2 == *record_delta2)
+  if (delta2 == *delta2_record)
     return "equals";
   return "below";
 }
@@ -83,17 +83,17 @@ bool IsValidCertificate(const Certificate &cert) {
   if (!IsDecimalRat(cert.beta()) || !IsDecimalRat(cert.det_l()) ||
       !IsDecimalRat(cert.delta2()))
     return false;
-  // record_delta2 is set iff a record relation is claimed.
-  if (cert.record_relation().empty() != cert.record_delta2().empty())
+  // delta2_record is set iff a delta2 record relation is claimed.
+  if (cert.delta2_record_relation().empty() != cert.delta2_record().empty())
     return false;
-  if (!cert.record_delta2().empty() && !IsDecimalRat(cert.record_delta2()))
+  if (!cert.delta2_record().empty() && !IsDecimalRat(cert.delta2_record()))
     return false;
   // The kissing claim is all-or-none, keyed on its relation string: without
-  // one, kissing and record_kissing must be unset (0); with one, the counts
+  // one, kissing and kissing_record must be unset (0); with one, the counts
   // must be plausible (a tabulated kissing record is always positive).
   if (cert.kissing_record_relation().empty())
-    return cert.kissing() == 0 && cert.record_kissing() == 0;
-  return cert.kissing() >= 0 && cert.record_kissing() > 0;
+    return cert.kissing() == 0 && cert.kissing_record() == 0;
+  return cert.kissing() >= 0 && cert.kissing_record() > 0;
 }
 
 } // namespace
@@ -155,26 +155,26 @@ Certificate MakeCertificate(const PackingSpec &c, const Packing &r,
     }
   *cert.mutable_cluster() = MatToProto(cluster);
 
-  Rat record_delta2;
-  const std::string relation =
-      RelationAgainstRecord(delta2, r.l, &record_delta2);
-  cert.set_record_relation(relation);
-  if (!relation.empty())
-    cert.set_record_delta2(record_delta2.get_str());
-  cert.set_record_source("cohn.mit.edu sphere-packing table (2026-07)");
+  Rat delta2_record;
+  const std::string delta2_relation =
+      RelationAgainstDelta2Record(delta2, r.l, &delta2_record);
+  cert.set_delta2_record_relation(delta2_relation);
+  if (!delta2_relation.empty())
+    cert.set_delta2_record(delta2_record.get_str());
 
   if (packing_kissing.has_value()) {
     CHECK_GE(*packing_kissing, 0);
-    const std::optional<long> rec = base::RecordKissing(r.l);
+    const std::optional<long> kissing_rec = base::RecordKissing(r.l);
     // Same hard-error convention as the search: a kissing claim in an
     // untabulated dimension has no record to relate to.
-    CHECK(rec.has_value()) << "kissing claim in dimension " << r.l
-                           << " with no tabulated kissing record";
+    CHECK(kissing_rec.has_value()) << "kissing claim in dimension " << r.l
+                                   << " with no tabulated kissing record";
     cert.set_kissing(*packing_kissing);
-    cert.set_record_kissing(*rec);
-    cert.set_kissing_record_relation(*packing_kissing > *rec    ? "beats"
-                                     : *packing_kissing == *rec ? "equals"
-                                                                : "below");
+    cert.set_kissing_record(*kissing_rec);
+    cert.set_kissing_record_relation(*packing_kissing > *kissing_rec ? "beats"
+                                     : *packing_kissing == *kissing_rec
+                                         ? "equals"
+                                         : "below");
   }
   return cert;
 }
@@ -279,69 +279,75 @@ bool VerifyCertificate(const Certificate &cert) {
   expect(r.delta2_matches, "delta^2 mismatch");
   expect(r.all_match, "construction verification failed");
 
-  // Certificates are point-in-time claims: the relation is re-derived
-  // against the certificate's OWN record_delta2, never today's table --
-  // otherwise adopting a find into prev_results rots its own certificate
+  // Certificates are point-in-time claims: the delta2 relation is re-derived
+  // against the certificate's OWN delta2_record, never today's table --
+  // otherwise adopting a find into published_records rots its own certificate
   // (the CLAUDE.md contract). Drift against the live table is only logged.
   const Rat delta2(cert.delta2());
-  // An unset relation claims the dimension had no tabulated record;
-  // record_delta2 must then be unset too (ReadCertificate enforces this for
+  // An unset delta2 relation claims the dimension had no tabulated delta^2
+  // record;
+  // delta2_record must then be unset too (ReadCertificate enforces this for
   // files, this re-checks in-memory certificates).
-  if (cert.record_relation().empty()) {
-    expect(cert.record_delta2().empty(),
-           "record delta^2 must be unset without a record relation");
+  if (cert.delta2_record_relation().empty()) {
+    expect(cert.delta2_record().empty(),
+           "delta2_record must be unset without a delta2_record_relation");
   } else {
-    const Rat record_delta2(cert.record_delta2());
-    std::string relation;
-    if (delta2 > record_delta2)
-      relation = "beats";
-    else if (delta2 == record_delta2)
-      relation = "equals";
+    const Rat delta2_record(cert.delta2_record());
+    std::string delta2_relation;
+    if (delta2 > delta2_record)
+      delta2_relation = "beats";
+    else if (delta2 == delta2_record)
+      delta2_relation = "equals";
     else
-      relation = "below";
-    expect(relation == cert.record_relation(),
-           "record relation mismatch: claimed " + cert.record_relation() +
-               ", actual " + relation);
+      delta2_relation = "below";
+    expect(delta2_relation == cert.delta2_record_relation(),
+           "delta2 record relation mismatch: claimed " +
+               cert.delta2_record_relation() + ", actual " + delta2_relation);
   }
-  Rat today_record;
-  RelationAgainstRecord(delta2, cert.dim(), &today_record);
-  const Rat claimed_record =
-      cert.record_delta2().empty() ? Rat(0) : Rat(cert.record_delta2());
-  if (today_record != claimed_record)
+  Rat today_delta2_record;
+  RelationAgainstDelta2Record(delta2, cert.dim(), &today_delta2_record);
+  const Rat claimed_delta2_record =
+      cert.delta2_record().empty() ? Rat(0) : Rat(cert.delta2_record());
+  if (today_delta2_record != claimed_delta2_record)
     LOG(WARNING) << "certificate (" << cert.ambient() << "): the dim-"
                  << cert.dim()
-                 << " record has moved since this claim was made ("
-                 << claimed_record.get_str() << " -> " << today_record.get_str()
+                 << " delta^2 record has moved since this claim was made ("
+                 << claimed_delta2_record.get_str() << " -> "
+                 << today_delta2_record.get_str()
                  << "); point-in-time checks only";
 
   // The kissing claim mirrors the density flow: the relation is re-derived
-  // against the certificate's OWN record_kissing (point-in-time), drift
+  // against the certificate's OWN kissing_record (point-in-time), drift
   // against today's table is only logged. The count itself needs the
   // complete minimal shell, which is not part of the certificate -- it is
-  // recounted by verify_main --check_kissing, never here.
+  // recounted by verify_main --kissing, never here.
   if (cert.kissing_record_relation().empty()) {
-    expect(cert.kissing() == 0 && cert.record_kissing() == 0,
+    expect(cert.kissing() == 0 && cert.kissing_record() == 0,
            "kissing fields must be unset without a kissing record relation");
   } else {
-    expect(cert.kissing() >= 0 && cert.record_kissing() > 0,
+    expect(cert.kissing() >= 0 && cert.kissing_record() > 0,
            "implausible kissing claim values");
-    std::string krel;
-    if (cert.kissing() > cert.record_kissing())
-      krel = "beats";
-    else if (cert.kissing() == cert.record_kissing())
-      krel = "equals";
+    std::string kissing_relation;
+    if (cert.kissing() > cert.kissing_record())
+      kissing_relation = "beats";
+    else if (cert.kissing() == cert.kissing_record())
+      kissing_relation = "equals";
     else
-      krel = "below";
-    expect(krel == cert.kissing_record_relation(),
+      kissing_relation = "below";
+    expect(kissing_relation == cert.kissing_record_relation(),
            "kissing record relation mismatch: claimed " +
-               cert.kissing_record_relation() + ", actual " + krel);
-    const std::optional<long> today = base::RecordKissing(cert.dim());
-    if (!today.has_value() || *today != cert.record_kissing())
+               cert.kissing_record_relation() + ", actual " + kissing_relation);
+    const std::optional<long> today_kissing_record =
+        base::RecordKissing(cert.dim());
+    if (!today_kissing_record.has_value() ||
+        *today_kissing_record != cert.kissing_record())
       LOG(WARNING) << "certificate (" << cert.ambient() << "): the dim-"
                    << cert.dim()
                    << " kissing record has moved since this claim was made ("
-                   << cert.record_kissing() << " -> "
-                   << (today.has_value() ? std::to_string(*today) : "none")
+                   << cert.kissing_record() << " -> "
+                   << (today_kissing_record.has_value()
+                           ? std::to_string(*today_kissing_record)
+                           : "none")
                    << "); point-in-time checks only";
   }
 

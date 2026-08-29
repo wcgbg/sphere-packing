@@ -51,4 +51,14 @@ struct Extremal48 {
 Extremal48 BuildP48n();
 Extremal48 BuildP48m();
 
+// An order-3 automorphism of P48n whose fixed lattice is sqrt(3)(E8 + E8),
+// the P48n counterpart of the Pless / QR code automorphisms behind the
+// Dorofeev sections (core/chain_sections). It is the product g2 g3 g4
+// of the catalogue's GROUP_GENERATORS of entry CQ48a (0-based), acting on
+// coefficient rows w.r.t. the catalogue basis -- i.e. on the rows of
+// BuildP48n().basis -- as c -> c * h. CHECK-verified once per process:
+// h G h^T = G for the catalogue Gram, h^3 = I, and a 16-dimensional fixed
+// space. (P48m's order-3 automorphisms are fixed-point free: no analogue.)
+const IntMat &P48nOrder3Automorphism();
+
 } // namespace antipode::lattices

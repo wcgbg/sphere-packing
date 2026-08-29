@@ -7,7 +7,7 @@
 // from the pool; sampling a shell first and then a vector inside it gives every
 // shell equal weight regardless of size, which is the deliberate mixed-norm
 // bias of the search (Wang25's lesson: suboptimal sections built from
-// longer-than-minimal vectors are where the records were).
+// longer-than-minimal vectors are where the delta^2 records were).
 //
 // Shells above the minimal norm are populated by summing random pairs of
 // minimal vectors with the one inner product that lands on the target norm
@@ -90,12 +90,13 @@ struct ShellPoolOptions {
   // Cap on the minimal shell. 0 = no cap: the COMPLETE shell -- Leech's
   // cached 196560 vectors, or for P48 the full enumerated shell (52,416,000
   // rows, 2.5 GB packed; the count is CHECKed against the ambient's known
-  // kissing number and the packed shell is cached in cache_dir, which is where
-  // every later run gets it -- see require_cache). Prefer the complete shell
-  // when memory allows: a capped harvest is the biased prefix of the
-  // enumeration (clustered around short combinations of the reduced basis),
-  // and tuples from a clustered subset have skewed Gram statistics -- set a
-  // cap (e.g. 40000) only for quick runs on small machines.
+  // minimal-shell size (its lattice kissing number, not a packing record) and
+  // the packed shell is cached in cache_dir, which is where every later run
+  // gets it -- see require_cache). Prefer the complete shell when memory
+  // allows: a capped harvest is the biased prefix of the enumeration (clustered
+  // around short combinations of the reduced basis), and tuples from a
+  // clustered subset have skewed Gram statistics -- set a cap (e.g. 40000) only
+  // for quick runs on small machines.
   size_t min_shell_cap = 0;
 
   // Cap on each sampled deeper shell.
@@ -111,9 +112,9 @@ struct ShellPoolOptions {
   // COMPLETE enumerated shell is cached (the expensive part: the dim-48 tree
   // takes far longer than the sampled shells). Loads are verified: ambient
   // Gram hash, per-row exact norms, and the row count against the known
-  // kissing number. The cache is a performance artifact, never a proof
-  // input -- anything that reaches a claim is re-verified from scratch by
-  // BuildPacking / verify_main.
+  // minimal-shell size (the ambient lattice's kissing number). The cache is a
+  // performance artifact, never a proof input -- anything that reaches a claim
+  // is re-verified from scratch by BuildPacking / verify_main.
   std::string cache_dir;
 
   // The complete minimal shell must already sit in cache_dir: BuildShellPool

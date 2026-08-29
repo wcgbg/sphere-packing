@@ -20,6 +20,25 @@ cc_library(
     ],
 )
 
+# The certification tail shared by every packing-producing binary: one
+# batched minimal-shell sweep for kissing numbers, then a hash-named
+# certificate. Lives here, not in core, because it spans core and search.
+cc_library(
+    name = "emit_packing",
+    srcs = ["emit_packing.cc"],
+    hdrs = ["emit_packing.h"],
+    deps = [
+        "//sphere_packing/base:exact",
+        "//sphere_packing/core:certificate",
+        "//sphere_packing/core:packing",
+        "//sphere_packing/lattices:ambients",
+        "//sphere_packing/search:contacts",
+        "//sphere_packing/search:shell_pool",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+    ],
+)
+
 cc_test(
     name = "logging_test",
     srcs = ["logging_test.cc"],
@@ -36,6 +55,7 @@ cc_binary(
     srcs = ["cs82_cor8_main.cc"],
     malloc = "@mimalloc",
     deps = [
+        ":emit_packing",
         ":logging",
         "//sphere_packing/base:exact",
         "//sphere_packing/core:certificate",
@@ -45,6 +65,103 @@ cc_binary(
         "//sphere_packing/lattices:p48pq",
         "//sphere_packing/search:contacts",
         "//sphere_packing/search:shell_pool",
+        "@abseil-cpp//absl/flags:flag",
+        "@abseil-cpp//absl/flags:parse",
+        "@abseil-cpp//absl/flags:usage",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+    ],
+)
+
+cc_binary(
+    name = "chain_main",
+    srcs = ["chain_main.cc"],
+    malloc = "@mimalloc",
+    deps = [
+        ":emit_packing",
+        ":logging",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/base:published_records",
+        "//sphere_packing/core:certificate",
+        "//sphere_packing/core:chain_sections",
+        "//sphere_packing/core:packing",
+        "//sphere_packing/lattices:ambients",
+        "//sphere_packing/lattices:p48pq",
+        "//sphere_packing/linalg",
+        "//sphere_packing/search:cluster_engine",
+        "//sphere_packing/search:contacts",
+        "//sphere_packing/search:shell_pool",
+        "@abseil-cpp//absl/flags:flag",
+        "@abseil-cpp//absl/flags:parse",
+        "@abseil-cpp//absl/flags:usage",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+    ],
+)
+
+cc_binary(
+    name = "section_extension_main",
+    srcs = ["section_extension_main.cc"],
+    malloc = "@mimalloc",
+    deps = [
+        ":emit_packing",
+        ":logging",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/base:published_records",
+        "//sphere_packing/core:certificate",
+        "//sphere_packing/core:cs82_cor8",
+        "//sphere_packing/core:chain_sections",
+        "//sphere_packing/core:packing",
+        "//sphere_packing/core:section_spec",
+        "//sphere_packing/lattices:ambients",
+        "//sphere_packing/lattices:leech",
+        "//sphere_packing/lattices:p48pq",
+        "//sphere_packing/linalg",
+        "//sphere_packing/linalg:saturation",
+        "//sphere_packing/search:cluster_engine",
+        "//sphere_packing/search:contacts",
+        "//sphere_packing/search:shell_pool",
+        "@abseil-cpp//absl/flags:flag",
+        "@abseil-cpp//absl/flags:parse",
+        "@abseil-cpp//absl/flags:usage",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+    ],
+)
+
+cc_binary(
+    name = "section_covering_main",
+    srcs = ["section_covering_main.cc"],
+    malloc = "@mimalloc",
+    deps = [
+        ":logging",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/core:certificate",
+        "//sphere_packing/core:packing",
+        "//sphere_packing/lattices:ambients",
+        "//sphere_packing/linalg",
+        "//sphere_packing/linalg:lattice_ops",
+        "@abseil-cpp//absl/flags:flag",
+        "@abseil-cpp//absl/flags:parse",
+        "@abseil-cpp//absl/flags:usage",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+    ],
+)
+
+cc_binary(
+    name = "section_dual_main",
+    srcs = ["section_dual_main.cc"],
+    malloc = "@mimalloc",
+    deps = [
+        ":logging",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/base:published_records",
+        "//sphere_packing/core:certificate",
+        "//sphere_packing/core:packing",
+        "//sphere_packing/lattices:ambients",
+        "//sphere_packing/linalg",
+        "//sphere_packing/linalg:lattice_ops",
         "@abseil-cpp//absl/flags:flag",
         "@abseil-cpp//absl/flags:parse",
         "@abseil-cpp//absl/flags:usage",
@@ -93,31 +210,6 @@ cc_binary(
 )
 
 cc_binary(
-    name = "section_cluster_main",
-    srcs = ["section_cluster_main.cc"],
-    malloc = "@mimalloc",
-    deps = [
-        ":logging",
-        "//sphere_packing/base:exact",
-        "//sphere_packing/base:published_records",
-        "//sphere_packing/core:certificate",
-        "//sphere_packing/core:cs82_cor8",
-        "//sphere_packing/core:packing",
-        "//sphere_packing/core:realize_section",
-        "//sphere_packing/core:section_spec",
-        "//sphere_packing/lattices:ambients",
-        "//sphere_packing/linalg",
-        "//sphere_packing/linalg:lattice_ops",
-        "//sphere_packing/search:cluster_engine",
-        "@abseil-cpp//absl/flags:flag",
-        "@abseil-cpp//absl/flags:parse",
-        "@abseil-cpp//absl/flags:usage",
-        "@abseil-cpp//absl/log",
-        "@abseil-cpp//absl/log:check",
-    ],
-)
-
-cc_binary(
     name = "kissing_scan_main",
     srcs = ["kissing_scan_main.cc"],
     malloc = "@mimalloc",
@@ -142,6 +234,7 @@ cc_binary(
     srcs = ["section_search_main.cc"],
     malloc = "@mimalloc",
     deps = [
+        ":emit_packing",
         ":logging",
         "//sphere_packing/base:exact",
         "//sphere_packing/base:published_records",

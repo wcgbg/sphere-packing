@@ -43,7 +43,7 @@ TEST(Contacts, V20V22TranslateZeroCounts) {
 }
 
 // The packed-pool sweep (the path section_search_main --kissing and
-// verify_main --check_kissing take) must agree with the IntVec sweep.
+// verify_main --kissing take) must agree with the IntVec sweep.
 TEST(Contacts, PoolShellSweepMatchesVectorSweep) {
   const lattices::Ambient &amb = lattices::GetAmbient("Leech");
   ShellPoolOptions popts;

@@ -1,6 +1,7 @@
-// Verifies the new record packings of arXiv:2505.02394 (Chen-Hu-Li-Wang-Wu):
-// suboptimal sections of the Leech lattice (dims 19-23) and of P48p (dims
-// 44-47). Each is checked against the paper's exact det L and center density.
+// Verifies the new density-record packings of arXiv:2505.02394
+// (Chen-Hu-Li-Wang-Wu): suboptimal sections of the Leech lattice (dims 19-23)
+// and of P48p (dims 44-47). Each is checked against the paper's exact det L and
+// center density.
 #include "sphere_packing/base/exact.h"
 #include "sphere_packing/core/chlww25_sections.h"
 #include "sphere_packing/core/packing.h"

@@ -7,7 +7,8 @@
 // (Chen-Hu-Li-Wang-Wu, arXiv:2505.02394; refs.bib key chen2025antipode).
 // Initials keep the scheme uniform and respect alphabetical authorship.
 // V20/V22 in leech_packings are exempt: those are the packings' published
-// names, not author keys.
+// names, not author keys. chain_sections is exempt too: its sections are
+// results of this paper, not a reproduction of someone else's.
 #pragma once
 
 #include "sphere_packing/core/packing.h"

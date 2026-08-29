@@ -142,11 +142,11 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
   CHECK(k >= 1 && k < n);
   const int dim = static_cast<int>(n) - k;
 
-  const std::optional<Factored> record = base::RecordDelta2(dim);
-  CHECK(record.has_value())
-      << "dimension " << dim
-      << " has no tabulated record; searching it would chase a false target";
-  const Rat record_rat = record->ToRat();
+  const std::optional<Factored> delta2_record = base::RecordDelta2(dim);
+  CHECK(delta2_record.has_value()) << "dimension " << dim
+                                   << " has no tabulated delta^2 record; "
+                                      "searching it would chase a false target";
+  const Rat delta2_record_rat = delta2_record->ToRat();
 
   // The work list: the open-ended chain sequence 0, 1, 2, ... (until
   // RequestStop) or exactly opts.chain_indices (a replay of specific chains;
@@ -168,20 +168,22 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
   // The minimal shell, for perturbation vectors u.
   const ShellPool::Shell &min_shell = pool.shells()[0];
 
-  // Filled by evaluate() on a memo miss that beat the record, so the calling
-  // chain can log the winning packing exactly once (memo hits do not re-log).
-  struct BeatInfo {
-    bool fresh = false; // this call is the memo miss that first beat the record
+  // Filled by evaluate() on a memo miss that beat the delta^2 record, so the
+  // calling chain can log the winning packing exactly once (memo hits do not
+  // re-log).
+  struct Delta2BeatInfo {
+    bool fresh =
+        false; // this call is the memo miss that first beat the delta^2 record
     Rat delta2;
     long s = 0;
     Rat beta;
   };
 
   // Evaluate the (saturated, reduced) section: memoized SimplexScore nav
-  // score (an exact lower bound, so its record verdicts are sound; the final
-  // re-score replaces every nav-time field with full-engine values).
+  // score (an exact lower bound, so its delta^2 record verdicts are sound; the
+  // final re-score replaces every nav-time field with full-engine values).
   auto evaluate = [&](const IntMat &basis, const IntMat &kg,
-                      BeatInfo *beat = nullptr) -> double {
+                      Delta2BeatInfo *delta2_beat = nullptr) -> double {
     const std::string key = GramKey(kg);
     if (const std::optional<double> hit = memo.Find(key)) {
       memo_hits.fetch_add(1, std::memory_order_relaxed);
@@ -196,16 +198,16 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
     find.beta = r.beta;
     find.scored_beta_cap = ambient.mu; // the scorer's only cap: beta < mu
     find.truncated = true;             // a lower bound by construction
-    find.beats_record = r.delta2 > record_rat;
-    find.ties_record = r.delta2 == record_rat;
+    find.beats_delta2_record = r.delta2 > delta2_record_rat;
+    find.ties_delta2_record = r.delta2 == delta2_record_rat;
     evals.fetch_add(1, std::memory_order_relaxed);
     const double log_d2 = std::log(find.delta2.get_d());
     memo.Insert(key, log_d2);
-    if (beat && find.beats_record) {
-      beat->fresh = true;
-      beat->delta2 = find.delta2;
-      beat->s = find.s;
-      beat->beta = find.beta;
+    if (delta2_beat && find.beats_delta2_record) {
+      delta2_beat->fresh = true;
+      delta2_beat->delta2 = find.delta2;
+      delta2_beat->s = find.s;
+      delta2_beat->beta = find.beta;
     }
     top.Insert(key, std::move(find), opts.verbose, dim);
     return log_d2;
@@ -227,20 +229,22 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
     LOG(FATAL) << "could not sample a rank-" << k << " tuple from the pool";
   };
 
-  // Logs a record-beating section (the packing) together with the (seed, chain)
-  // that produced it, so the exact run can be reproduced. Only the memo miss
-  // that first beat the record logs; later hits on the same section stay quiet.
-  auto log_beat = [&](int64_t chain, const BeatInfo &beat,
-                      const IntMat &basis) {
-    if (!beat.fresh)
+  // Logs a delta^2-record-beating section (the packing) together with the
+  // (seed, chain) that produced it, so the exact run can be reproduced. Only
+  // the memo miss that first beat the delta^2 record logs; later hits on the
+  // same section stay quiet.
+  auto log_delta2_beat = [&](int64_t chain, const Delta2BeatInfo &delta2_beat,
+                             const IntMat &basis) {
+    if (!delta2_beat.fresh)
       return;
     LOG(INFO) << std::format(
-        "*** dim {} BEATS RECORD *** delta = {:.6g} (delta^2 = {}), s = {}, "
+        "*** dim {} BEATS DELTA^2 RECORD *** delta = {:.6g} (delta^2 = {}), s "
+        "= {}, "
         "beta = {} @ seed = {}, chain = {} (reproduce with --seed={} "
         "--only_chains={}); section basis (scaled ambient coords):{}",
-        dim, std::sqrt(beat.delta2.get_d()), beat.delta2.get_str(), beat.s,
-        beat.beta.get_str(), opts.seed, chain, opts.seed, chain,
-        FormatMat(basis));
+        dim, std::sqrt(delta2_beat.delta2.get_d()),
+        delta2_beat.delta2.get_str(), delta2_beat.s, delta2_beat.beta.get_str(),
+        opts.seed, chain, opts.seed, chain, FormatMat(basis));
   };
 
   auto run_chain = [&](int64_t chain) {
@@ -262,9 +266,9 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
     } else {
       random_state(rng, &basis, &kg);
     }
-    BeatInfo beat;
-    double log_score = evaluate(basis, kg, &beat);
-    log_beat(chain, beat, basis);
+    Delta2BeatInfo delta2_beat;
+    double log_score = evaluate(basis, kg, &delta2_beat);
+    log_delta2_beat(chain, delta2_beat, basis);
     double chain_best = log_score;
     long since_improve = 0;
 
@@ -281,9 +285,9 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
 
       if (since_improve > opts.stagnation_restart) {
         random_state(rng, &basis, &kg);
-        beat = BeatInfo{};
-        log_score = evaluate(basis, kg, &beat);
-        log_beat(chain, beat, basis);
+        delta2_beat = Delta2BeatInfo{};
+        log_score = evaluate(basis, kg, &delta2_beat);
+        log_delta2_beat(chain, delta2_beat, basis);
         chain_best = std::max(chain_best, log_score);
         since_improve = 0;
         restarts.fetch_add(1, std::memory_order_relaxed);
@@ -313,9 +317,9 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
         continue;
       }
       IntMat cand_kg = linalg::ActualGram(sat, ambient.scale);
-      beat = BeatInfo{};
-      const double cand_score = evaluate(sat, cand_kg, &beat);
-      log_beat(chain, beat, sat);
+      delta2_beat = Delta2BeatInfo{};
+      const double cand_score = evaluate(sat, cand_kg, &delta2_beat);
+      log_delta2_beat(chain, delta2_beat, sat);
 
       const double delta = cand_score - log_score;
       if (delta >= 0 || unif(rng) < std::exp(delta / temp)) {
@@ -373,13 +377,13 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
   ClusterOptions final_opts;
   if (opts.final_beta_cap.has_value())
     final_opts.beta_cap = *opts.final_beta_cap;
-  final_opts.record_delta2 = *record;
+  final_opts.delta2_record = *delta2_record;
   final_opts.max_points = opts.final_max_points;
   final_opts.max_clique_nodes = opts.final_clique_nodes;
 
   SectionSearchResult res;
   res.dim = dim;
-  res.record_delta2 = record->ToRat();
+  res.delta2_record = delta2_record->ToRat();
   res.top = top.Extract();
 
   // Re-score the distinct top sections in parallel. Each find is independent --
@@ -409,8 +413,8 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
                                   ? *final_opts.beta_cap
                                   : ambient.mu / 2;
           f.truncated = r.truncated;
-          f.beats_record = r.beats_record;
-          f.ties_record = r.ties_record;
+          f.beats_delta2_record = r.beats_delta2_record;
+          f.ties_delta2_record = r.ties_delta2_record;
         }
       });
     }

@@ -28,8 +28,9 @@ ClusterResult RunEngine(const core::PackingSpec &c) {
   return MaximizeCluster(kg, c.mu, l);
 }
 
-// The engine must find a cluster at least as dense as the published one.
-void ExpectDominatesPublished(const core::PackingSpec &c) {
+// The engine must find a cluster at least as dense as the published packing
+// (its delta^2, not published_records).
+void ExpectDominatesPublishedDelta2(const core::PackingSpec &c) {
   ClusterResult r = RunEngine(c);
   EXPECT_GE(r.delta2, c.expected_delta2.ToRat())
       << c.name << ": engine delta^2 " << r.delta2.get_str()
@@ -45,12 +46,16 @@ const lattices::P48Lattice &P48p() {
 
 // ---- Leech sections (fast) ----
 
-TEST(ClusterEngine, DominatesV20) { ExpectDominatesPublished(core::MakeV20()); }
-TEST(ClusterEngine, DominatesV22) { ExpectDominatesPublished(core::MakeV22()); }
+TEST(ClusterEngine, DominatesV20) {
+  ExpectDominatesPublishedDelta2(core::MakeV20());
+}
+TEST(ClusterEngine, DominatesV22) {
+  ExpectDominatesPublishedDelta2(core::MakeV22());
+}
 
-TEST(ClusterEngine, DominatesLeechRecords) {
+TEST(ClusterEngine, DominatesLeechDelta2Records) {
   for (const core::PackingSpec &c : core::MakeChlww25LeechSections())
-    ExpectDominatesPublished(c);
+    ExpectDominatesPublishedDelta2(c);
 }
 
 // A20 = 5I - J: the engine must recover the regular 4-simplex (s=5, beta=2/5).
@@ -110,12 +115,12 @@ TEST(ClusterEngine, ExactFallbackMatchesInt64PathUnderScaling) {
 
 TEST(ClusterEngine, DominatesCsP48Sections) {
   for (const core::PackingSpec &c : core::MakeCs96P48Sections(P48p()))
-    ExpectDominatesPublished(c);
+    ExpectDominatesPublishedDelta2(c);
 }
 
-TEST(ClusterEngine, DominatesNewP48Records) {
+TEST(ClusterEngine, DominatesNewP48Delta2Records) {
   for (const core::PackingSpec &c : core::MakeChlww25P48Sections(P48p()))
-    ExpectDominatesPublished(c);
+    ExpectDominatesPublishedDelta2(c);
 }
 
 // A47 = [8] in P48p: collinear k=1, optimum s=2, beta=1/8.

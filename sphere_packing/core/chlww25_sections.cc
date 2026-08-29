@@ -40,11 +40,9 @@ PackingSpec FinishLeechSection(const std::string &name, const IntMat &k_basis,
   c.beta = beta;
   c.expected_det_l = det_l;
   c.expected_delta2 = delta2;
-  // The paper reports no kissing number for these, and the base-sphere
-  // neighbour count is only the true kissing number when every nonzero S-point
-  // has norm exactly beta (which fails when the dual basis has sub-beta
-  // vectors, e.g. dims 19 and 21), so it is left uncomputed rather than
-  // reported unverified.
+  // The paper reports no kissing number for these; the packing kissing
+  // number needs the minimal-shell sweep (search/contacts.h), so it is left
+  // uncomputed here rather than reported unverified.
   return c;
 }
 

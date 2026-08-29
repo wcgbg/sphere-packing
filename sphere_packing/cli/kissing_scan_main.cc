@@ -1,7 +1,7 @@
 // Exact per-sphere contact counts (kissing numbers) of a certified antipode
 // packing, reported in full per-pair and per-translate detail. The counting
 // itself lives in search/contacts.h (shared with section_search_main --kissing
-// and verify_main --check_kissing); see that header for the mathematics.
+// and verify_main --kissing); see that header for the mathematics.
 //
 // Certificates that share an ambient are scanned together, one sweep of the
 // complete minimal shell per ambient. There is no early exit: every count

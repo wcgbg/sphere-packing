@@ -75,16 +75,19 @@ package_group(
 # Adding a cc_library means adding it to the list below -- which is the point:
 # a new library joins the layering contract by an explicit, reviewable edit.
 #
-# The scope is the seven binaries; their transitive closure contains every
+# The scope is the ten binaries; their transitive closure contains every
 # first-party library, and genquery requires queried targets to lie inside it.
 
 _BINARIES = [
     "//sphere_packing/cli:build_pool_cache_main",
     "//sphere_packing/cli:cs82_cor8_main",
     "//sphere_packing/cli:describe_cert_main",
+    "//sphere_packing/cli:chain_main",
+    "//sphere_packing/cli:section_extension_main",
     "//sphere_packing/cli:kissing_scan_main",
     "//sphere_packing/cli:section_search_main",
-    "//sphere_packing/cli:section_cluster_main",
+    "//sphere_packing/cli:section_covering_main",
+    "//sphere_packing/cli:section_dual_main",
     "//sphere_packing/cli:verify_main",
 ]
 
@@ -102,7 +105,7 @@ genquery(
 
 genquery(
     name = "core_library_deps",
-    expression = "deps(//sphere_packing/core:packing + //sphere_packing/core:realize_section + //sphere_packing/core:section_spec + //sphere_packing/core:leech_packings + //sphere_packing/core:cs96_sections + //sphere_packing/core:chlww25_sections + //sphere_packing/core:cs82_cor8 + //sphere_packing/core:certificate)",
+    expression = "deps(//sphere_packing/core:packing + //sphere_packing/core:realize_section + //sphere_packing/core:section_spec + //sphere_packing/core:leech_packings + //sphere_packing/core:cs96_sections + //sphere_packing/core:chlww25_sections + //sphere_packing/core:cs82_cor8 + //sphere_packing/core:chain_sections + //sphere_packing/core:certificate)",
     scope = _BINARIES,
 )
 

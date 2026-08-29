@@ -24,6 +24,5 @@ cluster {
   rows: "-1 0 0 0 1"
   rows: "0 0 0 0 1"
 }
-record_relation: "beats"
-record_delta2: "1350851717672992089/35184372088832"
-record_source: "cohn.mit.edu sphere-packing table (2026-07)"
+delta2_record_relation: "beats"
+delta2_record: "1350851717672992089/35184372088832"

@@ -5,8 +5,8 @@
 // trusted), the saturated section basis in ambient scaled coordinates, the
 // cluster as integer dual coordinates y (u_i = sum_j y_ij m_j against the
 // dual basis m of K; 0 is implicit), the exact beta, det L and delta^2, and
-// the claimed relation to the tabulated record. No search result is real
-// until verify_main accepts its certificate.
+// the claimed relations to the tabulated density and kissing records. No
+// search result is real until verify_main accepts its certificate.
 //
 // Exact rationals travel as canonical "p/q" strings (proto has no
 // bignum); no float in this schema ever decides a comparison.
@@ -38,22 +38,27 @@ message Certificate {
   Matrix k_basis = 10;            // k x n section rows, scaled integer coords
   Matrix cluster = 11;            // (s-1) x k integer dual coordinates
 
-  // Claimed relation to the tabulated record at claim time:
-  // "beats" | "equals" | "below"; unset when record is unknown.
-  string record_relation = 12;
-  string record_delta2 = 13;      // exact Rat; unset iff record_relation is unset.
-  string record_source = 14;
+  // Density claim against the tabulated record at claim time. `delta2` above
+  // is the packing's own value; `delta2_record` is the record it was compared
+  // to, and `delta2_record_relation` is the outcome: "beats" | "equals" |
+  // "below". Unset (all of them) when no record was tabulated. The claim is
+  // point-in-time: verification re-derives the relation against this
+  // certificate's own delta2_record, never today's published_records.
+  string delta2_record_relation = 12;
+  string delta2_record = 13; // exact Rat; unset iff the relation is unset
 
-  // Optional kissing-number claim; the three fields are set together, keyed
-  // on kissing_record_relation being nonempty. `kissing` is the PACKING
+  reserved 14;
+  reserved "record_source";
+
+  // Optional kissing-number claim, shaped like the density claim: `kissing`
+  // is the packing's own value, `kissing_record` the tabulated record at claim
+  // time, `kissing_record_relation` the outcome. The three are set together,
+  // keyed on kissing_record_relation being nonempty. `kissing` is the PACKING
   // kissing number -- the max per-sphere contact count over all translates,
-  // counted against the complete minimal shell of the ambient (not the
-  // base-sphere neighbour count RunConstruction checks on Leech). The claim
-  // is point-in-time like the density claim: verification compares against
-  // this certificate's own record_kissing, and the count itself is recounted
-  // by verify_main --check_kissing (the minimal shell is not part of the
-  // certificate).
+  // counted against the complete minimal shell of the ambient. The count
+  // itself is recounted by verify_main --kissing (the minimal shell is not
+  // part of the certificate).
   int64 kissing = 15;
-  int64 record_kissing = 16;           // tabulated record at claim time
+  int64 kissing_record = 16;
   string kissing_record_relation = 17; // "beats" | "equals" | "below"
 }

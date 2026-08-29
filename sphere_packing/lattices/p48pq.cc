@@ -224,4 +224,13 @@ IntVec P48RootVector(int i, int j, int sign) {
   return v;
 }
 
+IntMat MonomialMatrix(const MonomialMap &m) {
+  const long n = m.perm.size();
+  CHECK_EQ(static_cast<long>(m.sign.size()), n);
+  IntMat out(n, n);
+  for (long i = 0; i < n; ++i)
+    out.Set(i, m.perm[i], m.sign[m.perm[i]]);
+  return out;
+}
+
 } // namespace antipode::lattices

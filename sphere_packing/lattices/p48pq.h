@@ -43,4 +43,11 @@ constexpr int kP48Dim = 48;
 // builds A/D chains out of it.
 IntVec P48RootVector(int i, int j, int sign);
 
+// The signed permutation matrix of a monomial map on the 48 coordinates, for
+// the row-vector action x -> x * M (so (x M)[perm[i]] = sign[perm[i]] x[i]):
+// M[i][perm[i]] = sign[perm[i]], zero elsewhere. For a monomial automorphism
+// of the code (ternary_codes.h) this is an automorphism of P48 in its stored
+// coordinates -- the input FixedSublattice needs.
+IntMat MonomialMatrix(const MonomialMap &m);
+
 } // namespace antipode::lattices

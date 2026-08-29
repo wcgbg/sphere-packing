@@ -1,6 +1,6 @@
 // Builds the on-disk minimal-shell cache of a P48 ambient -- the one binary in
 // the tree allowed to run the enumeration. Everything else
-// (section_search_main, verify_main --check_kissing, cs82_cor8_main,
+// (section_search_main, verify_main --kissing, cs82_cor8_main,
 // kissing_scan_main) loads the cache and CHECK-fails when it is absent, so a
 // missing cache is an immediate, actionable error instead of an accidental
 // multi-hour tree walk.
@@ -8,8 +8,9 @@
 // The complete shell is 52,416,000 vectors (2.5 GB packed, ~600 MB-1.1 GB
 // gzipped on disk); enumerating it costs 8 h per ambient and once per
 // machine. Re-running against an existing cache loads and re-verifies it
-// (Gram hash, per-row exact norms, row count vs the known kissing number)
-// rather than rebuilding, so this doubles as a cache integrity check.
+// (Gram hash, per-row exact norms, row count vs the ambient lattice's known
+// minimal-shell size) rather than rebuilding, so this doubles as a cache
+// integrity check.
 //
 //   bazel build -c opt //sphere_packing/cli:build_pool_cache_main
 //   bazel-bin/sphere_packing/cli/build_pool_cache_main --ambient=P48p

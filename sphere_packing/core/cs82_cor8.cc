@@ -103,33 +103,6 @@ IntVec Cs82Cor8VStar() {
   return v;
 }
 
-// E-series simple roots (Bourbaki numbering: the chain a1-a3-a4-...-a8 with
-// a2 attached to a4), stored as 6*root in Z^8 so that sqrt(3)-scaled inner
-// products are dot/12: <sqrt(3)a, sqrt(3)b> = 3<a,b> = dot(6a, 6b)/12.
-std::vector<IntVec> Sqrt3ERows(int m) {
-  CHECK_GE(m, 6);
-  CHECK_LE(m, 8);
-  auto row = [](std::initializer_list<long> vals) {
-    IntVec v(8);
-    long i = 0;
-    for (long x : vals)
-      v.Set(i++, x);
-    return v;
-  };
-  std::vector<IntVec> rows = {
-      row({3, -3, -3, -3, -3, -3, -3, 3}), // a1 = (e1+e8-e2-...-e7)/2
-      row({6, 6, 0, 0, 0, 0, 0, 0}),       // a2 = e1+e2
-      row({-6, 6, 0, 0, 0, 0, 0, 0}),      // a3 = e2-e1
-      row({0, -6, 6, 0, 0, 0, 0, 0}),      // a4 = e3-e2
-      row({0, 0, -6, 6, 0, 0, 0, 0}),      // a5 = e4-e3
-      row({0, 0, 0, -6, 6, 0, 0, 0}),      // a6 = e5-e4
-      row({0, 0, 0, 0, -6, 6, 0, 0}),      // a7 = e6-e5
-      row({0, 0, 0, 0, 0, -6, 6, 0}),      // a8 = e7-e6
-  };
-  rows.resize(m);
-  return rows;
-}
-
 } // namespace
 
 IntMat Cs82Cor8AnBasis(int k) {
@@ -198,7 +171,7 @@ std::vector<PackingSpec> MakeCs82Cor8Sections(const lattices::P48Lattice &p48) {
   CHECK_EQ(p48.name, "P48p") << "the Cor. 8 v* frame is Pless-code-specific";
 
   // delta^2 literals: (3/2)^(48-k) / det, the Cor. 8 values (pinned
-  // independently of prev_results by cor8_targets_test).
+  // independently of published_records by cs82_cor8_targets_test).
   Factored d47 = Factored::PrimePower(3, 46); // 3^46 / 2^48
   d47 /= Factored::PrimePower(2, 48);
   Factored d46 = Factored::PrimePower(3, 43); // 3^43 / 2^46
@@ -257,22 +230,5 @@ std::vector<PackingSpec> MakeCs82Cor8Sections(const lattices::P48Lattice &p48) {
   };
 }
 
-namespace {
-
-// m times the E_k Cartan Gram (k = 6, 7, 8), i.e. sqrt(m)E_k with minimal
-// norm 2m. Only FloorTargetGram (m = 3) uses it; it was public for a Leech
-// realization harness (m = 2) that no longer exists.
-IntMat EnScaledGram(int k, long m) {
-  CHECK(6 <= k && k <= 8) << "EnScaledGram: k must be 6..8, got " << k;
-  // Sqrt3ERows stores 6*root, so dot/36 is the Cartan Gram; scale it by m.
-  IntMat cartan = linalg::ActualGram(IntMat::FromRows(Sqrt3ERows(k)), Int(36));
-  IntMat g(k, k);
-  fmpz_mat_scalar_mul_si(g.raw(), cartan.raw(), m); // g = m * cartan
-  return g;
-}
-
-} // namespace
-
-IntMat FloorTargetGram(int k) { return EnScaledGram(k, 3); }
 
 } // namespace antipode::core

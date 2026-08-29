@@ -21,9 +21,8 @@ k_basis {
 cluster {
   cols: 7
 }
-record_relation: "equals"
-record_delta2: "16677181699666569/8796093022208"
-record_source: "cohn.mit.edu sphere-packing table (2026-07)"
+delta2_record_relation: "equals"
+delta2_record: "16677181699666569/8796093022208"
 kissing: 922282
-record_kissing: 1170384
+kissing_record: 1170384
 kissing_record_relation: "below"

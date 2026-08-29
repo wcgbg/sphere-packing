@@ -1,6 +1,6 @@
 // Exact per-sphere contact counts of an antipode packing A(S), counted
 // against the COMPLETE minimal shell of the ambient. Shared by
-// kissing_scan_main, verify_main --check_kissing, and section_search_main
+// kissing_scan_main, verify_main --kissing, and section_search_main
 // --kissing.
 //
 // For beta > 0, a sphere of translate i touches a sphere of translate j != i

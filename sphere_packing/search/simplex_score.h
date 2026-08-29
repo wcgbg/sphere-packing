@@ -9,8 +9,9 @@
 // CONTRACT: the returned delta2 is an exact rational LOWER BOUND on the
 // section's true maximum center density squared -- every scored prefix is a
 // genuine antipode cluster (distinct nonzero dual points whose norms and
-// pairwise squared distances are all <= beta < mu). A "beats record"
-// comparison against it is therefore sound; a miss is not conclusive. It is
+// pairwise squared distances are all <= beta < mu). A "beats delta^2
+// record" comparison against it is therefore sound (kissing is never
+// scored here); a miss is not conclusive. It is
 // NOT the maximum: non-basis clusters (s != k+1, or basis-spanning but
 // non-unimodular ones) are invisible here, so final re-scores and
 // certification must keep using MaximizeCluster.

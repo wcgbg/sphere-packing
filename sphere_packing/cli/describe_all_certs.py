@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Regenerates the human-readable companion of every candidate certificate:
+"""Regenerates the human-readable companion of every tracked certificate:
 
-  packings_out/records/**/X.cert.txtpb  ->  packings_out/records/**/X.cert.txt
+  packings_out/records/**/X.cert.txtpb        ->  .../X.cert.txt
+  packings_out/reproductions/**/X.cert.txtpb  ->  .../X.cert.txt
 
 the exact paper-facing data printed by describe_cert_main. That binary
 re-verifies every number it prints (ambient Gram, saturation, det L, beta,
@@ -31,7 +32,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-CERT_DIR = Path("packings_out/records")
+CERT_DIRS = (Path("packings_out/records"), Path("packings_out/reproductions"))
 DEFAULT_BIN = Path("bazel-bin/sphere_packing/cli/describe_cert_main")
 BAZEL_TARGET = "//sphere_packing/cli:describe_cert_main"
 
@@ -109,7 +110,7 @@ def main() -> int:
     sys.exit(f"no describe_cert_main at {binary}")
 
   # Sorted, so a rerun produces the same file set in the same order.
-  certs = sorted(CERT_DIR.rglob("*.cert.txtpb"))
+  certs = sorted(c for d in CERT_DIRS for c in d.rglob("*.cert.txtpb"))
   if not certs:
     sys.exit("no certificates found")
   if args.skip_existing:

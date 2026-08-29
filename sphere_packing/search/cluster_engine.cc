@@ -488,11 +488,11 @@ ClusterResult MaximizeCluster(const IntMat &k_gram, const Rat &mu, int l,
 
   best.truncated = truncated;
   best.delta = std::sqrt(best.delta2.get_d());
-  if (opts.record_delta2.has_value()) {
-    best.has_record = true;
-    const Rat rec = opts.record_delta2->ToRat();
-    best.beats_record = best.delta2 > rec;
-    best.ties_record = best.delta2 == rec;
+  if (opts.delta2_record.has_value()) {
+    best.has_delta2_record = true;
+    const Rat delta2_rec = opts.delta2_record->ToRat();
+    best.beats_delta2_record = best.delta2 > delta2_rec;
+    best.ties_delta2_record = best.delta2 == delta2_rec;
   }
   return best;
 }

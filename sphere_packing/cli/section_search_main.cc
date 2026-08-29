@@ -2,10 +2,11 @@
 // basin-hopping chains over k-tuples of ambient vectors, k = 3..6 (dims 21-18
 // on Leech,
 // 45-42 on P48p/P48q/P48n/P48m). Any find whose exact delta^2 beats the
-// tabulated record is re-verified end-to-end through BuildPacking and
-// written as a certificate for verify_main; nothing is claimed on the strength
-// of the search loop alone. Keep `bazel test //sphere_packing/...` green before
-// trusting any run of this binary.
+// tabulated delta^2 record (or, with --kissing, whose exact kissing number
+// beats the tabulated kissing record) is re-verified end-to-end through
+// BuildPacking and written as a certificate for verify_main; nothing is claimed
+// on the strength of the search loop alone. Keep `bazel test
+// //sphere_packing/...` green before trusting any run of this binary.
 //
 // Chains run open-ended until Ctrl-C (which finishes in-flight chains,
 // re-scores the top list and certifies any record-beaters before exiting).
@@ -17,6 +18,7 @@
 //   ... --ks=<k> --seed=S --only_chains=C[,C2,...]
 #include "sphere_packing/base/exact.h"
 #include "sphere_packing/base/published_records.h"
+#include "sphere_packing/cli/emit_packing.h"
 #include "sphere_packing/cli/logging.h"
 #include "sphere_packing/core/certificate.h"
 #include "sphere_packing/core/chlww25_sections.h"
@@ -113,9 +115,9 @@ ABSL_FLAG(bool, kissing, false,
           "After the search, compute the exact packing kissing number of "
           "every kept top find (one sweep of the resident complete minimal "
           "shell per k), rank the report by kissing, and certify any find "
-          "whose kissing beats the tabulated record "
+          "whose kissing beats the tabulated kissing record "
           "(RecordKissing); certificates then carry the "
-          "kissing claim. Density-record certification is unchanged. "
+          "kissing claim. Delta^2-record certification is unchanged. "
           "Kissing-focused runs should raise --top_keep: only the kept "
           "finds are ever scanned.");
 
@@ -199,13 +201,13 @@ std::vector<IntMat> PublishedSeeds(const lattices::Ambient &amb, int k) {
 // certificate's kissing claim.
 void CertifyFind(const lattices::Ambient &amb,
                  const search::ScoredSection &find, int dim,
-                 const Factored &record, int index,
+                 const Factored &delta2_record, int index,
                  std::optional<long> packing_kissing) {
   // Mirror the final-pass engine options exactly so the deterministic re-run
   // reproduces the find (a truncated lower bound included).
   search::ClusterOptions copts;
   copts.beta_cap = find.scored_beta_cap;
-  copts.record_delta2 = record;
+  copts.delta2_record = delta2_record;
   copts.max_points = absl::GetFlag(FLAGS_final_max_points);
   copts.max_clique_nodes = absl::GetFlag(FLAGS_final_clique_nodes);
   const search::ClusterResult r =
@@ -231,13 +233,10 @@ void CertifyFind(const lattices::Ambient &amb,
   const core::Packing res = core::BuildPacking(c);
   CHECK(res.all_match) << c.name << ": find failed re-verification";
 
-  const std::string dir = absl::GetFlag(FLAGS_cert_dir);
-  std::filesystem::create_directories(dir);
-  const Certificate cert = MakeCertificate(c, res, amb.name, packing_kissing);
   const std::string path =
-      std::format("{}/{}.cert.txtpb", dir, core::CertificateBasename(cert));
-  core::WriteCertificate(
-      path, core::MakeCertificate(c, res, amb.name, packing_kissing));
+      EmitCertificate(c, res, amb.name, packing_kissing,
+                      absl::GetFlag(FLAGS_cert_dir))
+          .path;
   LOG(INFO) << "certificate written to " << path
             << " (verify with verify_main)";
 }
@@ -250,8 +249,9 @@ int SearchK(const lattices::Ambient &amb, const search::ShellPool &pool, int k,
   const bool count_kissing = absl::GetFlag(FLAGS_kissing);
   const int n = static_cast<int>(amb.basis->Rows());
   const int dim = n - k;
-  const std::optional<Factored> record = base::RecordDelta2(dim);
-  CHECK(record.has_value()) << "no tabulated record in dimension " << dim;
+  const std::optional<Factored> delta2_record = base::RecordDelta2(dim);
+  CHECK(delta2_record.has_value())
+      << "no tabulated delta^2 record in dimension " << dim;
   std::optional<long> kissing_record;
   if (count_kissing) {
     kissing_record = base::RecordKissing(dim);
@@ -282,8 +282,8 @@ int SearchK(const lattices::Ambient &amb, const search::ShellPool &pool, int k,
   LOG(INFO) << std::format(
       "=== {} k = {} -> dimension {} ===\n  record delta^2 = {} (delta = "
       "{:.6g}); {} seed section(s)",
-      amb.name, k, dim, record->ToString(), std::sqrt(record->ToDouble()),
-      opts.seeds.size());
+      amb.name, k, dim, delta2_record->ToString(),
+      std::sqrt(delta2_record->ToDouble()), opts.seeds.size());
 
   search::SectionSearchResult res = search::RunSectionSearch(amb, pool, opts);
 
@@ -333,57 +333,60 @@ int SearchK(const lattices::Ambient &amb, const search::ShellPool &pool, int k,
   }
 
   int beats = 0;
-  const Rat rec = res.record_delta2;
+  const Rat delta2_rec = res.delta2_record;
   for (size_t i = 0; i < res.top.size(); ++i) {
     const search::ScoredSection &f = res.top[i];
     // Kissing comparisons are exact integers: no review band needed.
     const bool kiss_beats = count_kissing && kiss[i] > *kissing_record;
     const bool kiss_ties = count_kissing && kiss[i] == *kissing_record;
-    if (i < 5 || f.beats_record || f.ties_record || kiss_beats || kiss_ties) {
-      std::string flag;
-      if (f.beats_record)
-        flag = "*** BEATS RECORD ***";
-      else if (f.ties_record)
-        flag = "ties record";
-      // Spec pitfall 3: anything within 1e-6 relative of the record needs a
-      // human eye (records entered from rounded decimals).
-      const double rel = std::abs(f.delta2.get_d() / rec.get_d() - 1.0);
-      if (!f.beats_record && !f.ties_record && rel < 1e-6)
-        flag = "WITHIN 1e-6 OF RECORD -- needs human review";
+    if (i < 5 || f.beats_delta2_record || f.ties_delta2_record || kiss_beats ||
+        kiss_ties) {
+      std::string verdict;
+      if (f.beats_delta2_record)
+        verdict = "*** BEATS DELTA^2 RECORD ***";
+      else if (f.ties_delta2_record)
+        verdict = "ties delta^2 record";
+      // Spec pitfall 3: anything within 1e-6 relative of the delta^2 record
+      // needs a human eye (records entered from rounded decimals).
+      const double rel = std::abs(f.delta2.get_d() / delta2_rec.get_d() - 1.0);
+      if (!f.beats_delta2_record && !f.ties_delta2_record && rel < 1e-6)
+        verdict = "WITHIN 1e-6 OF DELTA^2 RECORD -- needs human review";
       if (kiss_beats)
-        flag += (flag.empty() ? "" : "; ") +
-                std::string("*** BEATS KISSING RECORD ***");
+        verdict += (verdict.empty() ? "" : "; ") +
+                   std::string("*** BEATS KISSING RECORD ***");
       else if (kiss_ties)
-        flag += (flag.empty() ? "" : "; ") + std::string("ties kissing record");
+        verdict +=
+            (verdict.empty() ? "" : "; ") + std::string("ties kissing record");
       if (f.truncated)
-        flag += (flag.empty() ? "" : "; ") +
-                std::string("lower bound (guards truncated the re-score)");
+        verdict += (verdict.empty() ? "" : "; ") +
+                   std::string("lower bound (guards truncated the re-score)");
       const std::string kiss_col =
           count_kissing ? std::format("kiss = {:<9} ", kiss[i]) : "";
       LOG(INFO) << std::format(
           "#{:<3} delta = {:<10.6g} s = {:<3} beta = {:<8} det = {:<8} {}{}",
           i + 1, std::sqrt(f.delta2.get_d()), f.s, f.beta.get_str(),
-          linalg::Det(f.k_gram).get_str(), kiss_col, flag);
+          linalg::Det(f.k_gram).get_str(), kiss_col, verdict);
     }
-    if (f.beats_record || kiss_beats) {
-      CertifyFind(amb, f, dim, *record, static_cast<int>(i),
+    if (f.beats_delta2_record || kiss_beats) {
+      CertifyFind(amb, f, dim, *delta2_record, static_cast<int>(i),
                   count_kissing ? std::optional<long>(kiss[i]) : std::nullopt);
       ++beats;
     }
   }
   if (count_kissing && !res.top.empty())
-    LOG(INFO) << std::format("dimension {}: best kissing = {} vs record {}",
-                             dim, kiss[0], *kissing_record);
+    LOG(INFO) << std::format(
+        "dimension {}: best kissing = {} vs kissing record {}", dim, kiss[0],
+        *kissing_record);
   if (beats) {
     LOG(INFO) << std::format("dimension {}: {} RECORD-BEATING "
                              "find(s) certified",
                              dim, beats);
   } else {
     LOG(INFO) << std::format(
-        "dimension {}: no record beaten (best "
-        "delta = {:.6g} vs record {:.6g})",
+        "dimension {}: no delta^2 record beaten (best "
+        "delta = {:.6g} vs delta^2 record {:.6g})",
         dim, res.top.empty() ? 0.0 : std::sqrt(res.top[0].delta2.get_d()),
-        std::sqrt(rec.get_d()));
+        std::sqrt(delta2_rec.get_d()));
   }
   return beats;
 }

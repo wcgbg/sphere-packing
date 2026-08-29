@@ -1,57 +1,72 @@
-# Sphere Packings and Kissing Numbers in Dimensions 39, 43, and 45 from the Antipode Construction
+# Optimal Extensions of Cross-Sections: Sphere Packings in Dimensions 38 to 43
 
-The search and verification code behind the
-[paper](https://arxiv.org/abs/2607.20359). Every packing here comes from the
-antipode construction over a cross-section of an extremal even unimodular
-48-dimensional lattice, and every claim is verified in exact arithmetic and
-shipped as a machine-checkable certificate.
+The search and verification code behind the [paper](https://arxiv.org/abs/2607.20359).
+Every packing here is an antipode packing over a cross-section of an extremal
+even unimodular 48-dimensional lattice, every claim is verified in exact
+arithmetic, and every packing ships as a machine-checkable certificate.
 
 ## Results
 
-**1. Two density records.** Non-lattice packings in dimensions 39 and 43,
-improving records that had stood since [Conway–Sloane 1982](https://doi.org/10.2307/2007025) (CS82) *Laminated lattices*, Cor. 8.
+**Density records in dimensions 38–43** (CS82 = [Conway–Sloane 1982,
+*Laminated lattices*](https://doi.org/10.2307/2007025), Cor. 8):
 
-| dimension | ambient | k | s | β | det L | center density δ | previous record |
-|---|---|---|---|---|---|---|---|
-| 43 | P48n, P48m | 5 | 6 | 7/24 | 3072 | 137²¹·⁵ / (2¹¹¹·⁵·3²¹) = 226.517… | 3¹⁹ / 2²²·⁵ = 195.942… |
-| 39 | P48p, P48q | 9 | 10 | 2/3 | 61236 | 2³⁹·5 / (3²³·7⁰·⁵) = 11.035… | 3¹⁶ / (2²⁰·⁵·7⁰·⁵) = 10.971… |
+| dim | previous construction | previous δ | construction in this paper | lattice in this paper? | δ in this paper |
+|---|---|---|---|---|---|
+| 38 | lattice D₃₈ (Conway–Sloane 1999) | 2³ = 8 | complement of K₁₀ | yes | 3¹⁵·⁵ / (2¹⁹·5) = 9.48… |
+| 39 | cross-section (CS82) | 3¹⁶ / (2²⁰·⁵·7⁰·⁵) = 10.97… | complement of K₉ | yes | 3¹⁶ / (2²⁰·5⁰·⁵) = 18.35… |
+| 40 | cross-section (CS82) | 3¹⁷ / 2²²·⁵ = 21.77… | complement of √3E₈ | yes | 3¹⁶ / 2²⁰ = 41.05… |
+| 41 | cross-section (CS82) | 3¹⁷ / 2²¹·⁵ = 43.54… | complement of √3E₇ | yes | 3¹⁷ / 2²¹ = 61.57… |
+| 42 | cross-section (CS82) | 3¹⁸ / 2²² = 92.36… | complement of √3E₆ | yes | 3¹⁷·⁵ / 2²¹ = 106.65… |
+| 43 | cross-section (CS82) | 3¹⁹ / 2²²·⁵ = 195.94… | 6 translates over a rank-5 section (s = 6, β = 7/24, det K = 3072) | no | 137²¹·⁵ / (2¹¹¹·⁵·3²¹) = 226.51… |
 
-**2. The kissing numbers of the CS82 cross-sections.** CS82 Cor. 8 states the
-densities of twelve P48p cross-section packings in dimensions 38–47, but
-their kissing numbers appear never to have been computed. Reconstructing them
-all in closed form and counting exactly shows that in dimensions 42–47 those
-decades-old packings give the best kissing numbers before this paper.
+**Kissing numbers.** The twelve CS82 cross-section packings (dimensions
+38–47) never had theirs computed; reconstructed in closed form and counted
+exactly, they exceed the previously tabulated bounds in dimensions 42–47. The
+chain does better still in dimensions 40–42, and an antipode packing of s = 4
+translates over the rank-3 section 2√2A₃\* of P48m (also P48q), β = 1/4,
+ties the density record in dimension 45 and beats its kissing number.
 
-**3. A kissing record in dimension 45.** An antipode packing over a
-cross-section of P48q and of P48m whose kissing number beats the record,
-while its density ties the record.
+| dim | previously tabulated | CS82 | this paper |
+|---|---|---|---|
+| 40 | 1,064,368 | 578,368 | **1,092,000** |
+| 41 | 1,170,384 | 922,664 | **1,324,472** |
+| 42 | 1,250,676 | 1,541,292 | **1,792,386** |
+| 43 | 1,745,692 | **2,545,056** | |
+| 44 | 2,948,552 | **4,153,600** | |
+| 45 | 3,047,160 | 6,702,080 | **7,379,838** |
+| 46 | 5,318,060 | **12,309,600** | |
+| 47 | 9,741,412 | **23,766,960** | |
 
-| dimension | CS82 | new packing |
+Every claim is verified in exact arithmetic: fplll is used for lattice
+reduction and enumeration, but every value it influences is rechecked
+exactly.
+
+## Certificates
+
+`packings_out/records/` holds this repository's packings, `packings_out/reproductions/`
+the CS82 packings recomputed here. Each `X.cert.txtpb` names its ambient, the
+section basis in ambient coordinates and the cluster, and has a human-readable
+`X.cert.txt` companion (from `describe_cert_main`; the matrices in the paper's
+appendix are copied from these).
+
+| bucket | packings | ambients |
 |---|---|---|
-| 42 | 1,541,292 | — |
-| 43 | 2,545,056 | — |
-| 44 | 4,153,600 | — |
-| 45 | 6,702,080 | 7,379,838 |
-| 46 | 12,309,600 | — |
-| 47 | 23,766,960 | — |
+| `records/dim42-delta106/`, `dim41-delta61/`, `dim40-delta41/` | complements of √3E₆, √3E₇, √3E₈ | P48p, P48q, P48n |
+| `records/dim39-delta18/`, `dim38-delta9/` | complements of K₉, K₁₀ | P48p, P48q, P48n |
+| `records/dim43-delta226/` | the six-translate cluster (14 certificates) | P48n, P48m |
+| `records/dim45-kissing7379838/` | the kissing-number record | P48m, P48q |
+| `reproductions/cs82cor8/` | the twelve CS82 Cor. 8 packings, named `P48p-cor8-<section>-dim<l>` | P48p |
 
-In dimensions 38–41 the 1982 sections fall below the best known kissing number.
-
-Unlike the density, a cross-section's kissing number depends on *how* the
-complement sits inside the ambient lattice, not only on its Gram matrix. The
-two dimension-45 entries of the family make this concrete: √3A₃ and √3D₃ are
-the same lattice, but the two embeddings the corollary's frame provides give
-6,687,648 and 6,702,080 contacts.
-
-Everything is verified in exact arithmetic. Lattice reduction,
-shortest-vector, and enumeration steps use fplll, but every value fplll
-influences is rechecked exactly, so a floating-point result can never produce
-a wrong count or density.
+The ones the paper's appendix prints are `P48p-e6f899b4`, `P48p-28a12f16`,
+`P48p-6a1733b0`, `P48p-adc3124f`, `P48p-a17f250f`, `P48m-1f02996f` and
+`P48m-d914e7d8`. Certificate names are hashes of their content
+(`<ambient>-<hash>`), so two runs that find the same packing write the same file.
 
 ## Build
 
 Install [Bazelisk](https://github.com/bazelbuild/bazelisk); the project needs
-C++20 (configure your toolchain in `.bazelrc`). 
+C++20 (configure your toolchain in `.bazelrc`). All dependencies (GMP, MPFR,
+FLINT, fplll) are built from source.
 
 ```sh
 bazel build --config=opt //...
@@ -62,30 +77,36 @@ bazel test  --config=opt //sphere_packing/...
 
 ## Verify the packings
 
-Certificates are self-contained: each names its ambient lattice, the
-cross-section basis, and the antipode cluster. `verify_main` rebuilds the
-ambient from its published construction and re-proves every claim (membership,
-saturation of the section, S ⊂ M, β, det L, δ², record comparison) in exact
-rational arithmetic.
+`verify_main` rebuilds the ambient from its published construction and
+re-proves every claim of a certificate (membership, saturation of the section,
+S ⊂ K\*, β, det L = det K, δ², the δ² record comparison and, with
+`--kissing`, the kissing record comparison) in exact rational arithmetic;
+`--kissing` recounts the kissing number, which needs the ambient's complete
+minimal shell.
 
 ```sh
 bazel build --config=opt //sphere_packing/cli/...
 
-# verify our dim-39 and dim-43 packings in the paper.
+# The six density records (dims 42, 41, 40, 39, 38, 43).
 bazel-bin/sphere_packing/cli/verify_main \
-  packings_out/records/dim43-delta226/P48n-081e3830.cert.txtpb \
-  packings_out/records/dim39-delta11/P48p-9a9209f9.cert.txtpb
+  packings_out/records/dim42-delta106/P48p-e6f899b4.cert.txtpb \
+  packings_out/records/dim41-delta61/P48p-28a12f16.cert.txtpb \
+  packings_out/records/dim40-delta41/P48p-6a1733b0.cert.txtpb \
+  packings_out/records/dim39-delta18/P48p-adc3124f.cert.txtpb \
+  packings_out/records/dim38-delta9/P48p-a17f250f.cert.txtpb \
+  packings_out/records/dim43-delta226/P48m-1f02996f.cert.txtpb
 
-# Build the minimal-shell caches (8 hours each, once per machine; run them in parallel).
+# Minimal-shell caches: 8 hours each, once per machine; run them in parallel.
 bazel-bin/sphere_packing/cli/build_pool_cache_main --ambient=P48p
 bazel-bin/sphere_packing/cli/build_pool_cache_main --ambient=P48q
-bazel-bin/sphere_packing/cli/build_pool_cache_main --ambient=P48m
 bazel-bin/sphere_packing/cli/build_pool_cache_main --ambient=P48n
+bazel-bin/sphere_packing/cli/build_pool_cache_main --ambient=P48m
 
-# verify the CS82 Cor. 8 packings and our dim-45 packing in the paper.
-bazel-bin/sphere_packing/cli/verify_main --check_kissing \
+# Kissing numbers: the chain, the CS82 packings and the dimension-45 record.
+bazel-bin/sphere_packing/cli/verify_main --kissing \
+  packings_out/records/dim4[0-2]-*/*.cert.txtpb \
   packings_out/reproductions/cs82cor8/*.cert.txtpb \
-  packings_out/records/dim45-kissing7379838/P48m-d914e7d8.cert.txtpb
+  packings_out/records/dim45-kissing7379838/*.cert.txtpb
 ```
 
 Two more tools read a certificate:
@@ -94,72 +115,105 @@ Two more tools read a certificate:
   claim by hand: ambient parameters (n, μ, Gram G), the section Gram with
   det K = det L, the embedding witness K = T G Tᵀ with the content of T that
   certifies saturation, the cluster distances, the factored δ², and a basis
-  and Gram of L with coset representatives — enough to rebuild
-  A(S) = ∪ᵢ (Zˡ + cᵢ) from the printout. The matrices in the paper are its
-  output.
+  and Gram of L with coset representatives.
 - `kissing_scan_main <cert.txtpb>` reports exact per-sphere contact counts,
   per translate and per S-pair, from one sweep of the minimal shell.
 
 ## Reproduce the results
 
-**Dimensions 39 and 43 (density records).** The dimension-43 packing came from
-simulated annealing over 5-tuples of ambient minimal vectors: each tuple is
-completed to the saturated section K = Λ∩U it spans, LLL-reduced, scored by
-`simplex_score` (an exact δ² lower bound over near-simplex clusters of the
-dual), and the best sections are re-scored exhaustively by `cluster_engine`
-(all short dual points + max-clique). Independent runs over P48n and P48m
-converged to the same det-3072 section.
+**The head of the chain (dimensions 42, 41, 40).** No search: `chain_main`
+realizes Nebe's order-3 automorphism σ of P48p in closed form (the PSL₂(23)
+element x ↦ −1/(x+1) of the Pless symmetry code, as a signed coordinate
+permutation), computes its fixed lattice exactly, identifies it as
+√3(E₈⊥E₈) (det 3¹⁶, 480 roots in two orthogonal E₈ systems), and cuts
+√3E₆ ⊂ √3E₇ ⊂ √3E₈ from the simple roots of one E₈. It re-verifies each
+packing, checks the chain's determinants, re-runs the uncapped β ≤ 1 cluster
+search over each dual (which returns s = 1), counts kissing numbers, and
+writes certificates to `packings_out/runs/`. `--ambient=P48q` does the same
+with the PSL₂(47) element of the extended quadratic-residue code, and
+`--ambient=P48n` with an order-3 element of Aut(P48n) = SL₂(13)∘SL₂(5) from
+the Nebe–Sloane catalogue; P48m has no such section (its order-3 automorphisms
+appear to be fixed-point free — an uncertified computation nothing depends on).
+
+```sh
+bazel-bin/sphere_packing/cli/chain_main
+bazel-bin/sphere_packing/cli/chain_main --ambient=P48q
+bazel-bin/sphere_packing/cli/chain_main --ambient=P48n
+```
+
+**K₉ and K₁₀ (dimensions 39, 38).** `section_extension_main` sweeps the
+complete minimal shell once, classifies each minimal vector by its exact
+projection onto span(√3E₈), and ranks extensions √3E₈ + Zv₁ + … by the exact
+Schur-complement determinant det(K + Zv) = det K · |π_V(v)|²: a minimal
+vector v with E₈-component e/√3 gives det K = 3⁸·(6 − |e|²/3), so the
+*largest* E₈-component, |e|² = 8, gives the *smallest* determinant. It
+saturates and re-verifies the best of each rank and writes certificates to
+`packings_out/runs/`.
+
+```sh
+bazel-bin/sphere_packing/cli/section_extension_main --ambient=P48p --base=E8
+bazel-bin/sphere_packing/cli/section_extension_main --ambient=P48q --base=E8
+bazel-bin/sphere_packing/cli/section_extension_main --ambient=P48n --base=E8
+```
+
+Other bases (`--base=E7|E6|D5|…`) all either route through √3E₈ or give
+strictly larger determinants at every rank. (`--ambient=Leech --base=E8`
+runs the same search over Λ₂₄ from its octad √2E₈ and reproduces the
+laminated lattices Λ₁₅, Λ₁₄ exactly.)
+
+**Optimality of every step.** `section_covering_main <cert>` computes
+ρ²_glue(K) of a certified section exactly, by enumerating all det K classes
+of K\*/K, and prints the floor det K · (6 − ρ²_glue) on every rank-(k+1)
+extension — the table above. `section_dual_main <cert>` solves the
+one-vector-extension problem directly instead, as a shortest-vector problem
+in the dual of the complement (det(K + Zv) = det K · |π_V(v)|² and
+π_V(Λ) = L\*), so it sees extension vectors of every norm; for √3E₈ → K₉ its
+enumeration ran to completion and returned the same μ(L\*) = 10/3.
+
+```sh
+for c in packings_out/records/dim4[0-2]-*/P48p-*.cert.txtpb \
+         packings_out/records/dim3[89]-*/P48p-*.cert.txtpb; do
+  bazel-bin/sphere_packing/cli/section_covering_main $c
+done
+bazel-bin/sphere_packing/cli/section_dual_main packings_out/records/dim40-delta41/P48p-6a1733b0.cert.txtpb
+```
+
+**Dimension 43.** Simulated annealing over 5-tuples of ambient minimal
+vectors: each tuple is completed to the saturated section it spans,
+LLL-reduced, and scored by `simplex_score` (an exact δ² lower bound over
+near-simplex clusters of the dual); the best sections are re-scored
+exhaustively by `cluster_engine` (all short dual points, then a maximum clique
+over admissible pairs for every realizable diameter β). Certificates land in
+`packings_out/runs/`; the copies backing the paper were promoted by hand into
+`packings_out/records/dim43-delta226/`.
 
 ```sh
 bazel-bin/sphere_packing/cli/section_search_main --ambient=P48n --ks=5 --pool_cap_per_shell=100000000
 bazel-bin/sphere_packing/cli/section_search_main --ambient=P48m --ks=5 --pool_cap_per_shell=100000000
 ```
 
-The dimension-39 packing needed no new section: the cluster pass over the CS82
-S₉ section itself finds the ten-point cluster. This runs in seconds.
-
-```sh
-bazel-bin/sphere_packing/cli/section_cluster_main --ambient=P48p --target=S9
-bazel-bin/sphere_packing/cli/section_cluster_main --ambient=P48p --target=S9 --realize
-bazel-bin/sphere_packing/cli/section_cluster_main --ambient=P48q --target=S9 --realize
-```
-
-Each writes one certificate into `packings_out/runs/` (gitignored scratch),
-named `<ambient>-<hash>` after its own contents. The copies backing the paper
-were promoted by hand into `packings_out/records/dim39-delta11/`; the
-dimension-39 one the appendix prints is `P48p-9a9209f9`, the closed-form
-ls71-frame section that needs no search at all.
-
-```sh
-```
-
-**The CS82 Cor. 8 packings and its kissing numbers.** `cs82_cor8_main` rebuilds all
-twelve packings (dimensions 47 down to 38, with two classes in dimensions 41
-and 45), checks each against the corollary's exact density, counts its kissing
-number in one sweep of the minimal shell, and writes certificates to
-`packings_out/reproductions/cs82cor8/`.
+**The CS82 Cor. 8 packings and their kissing numbers.** `cs82_cor8_main`
+builds all twelve (dimensions 47 down to 38, two each in dimensions 45 and
+41) directly in the corollary's own coordinate frame — this repository's P48p
+is the Leech–Sloane 1971 construction the corollary cites, so its generators
+exist verbatim and no search is involved — checks each against the
+corollary's exact density, counts its kissing number, and writes certificates
+to `packings_out/reproductions/cs82cor8/`.
 
 ```sh
 bazel-bin/sphere_packing/cli/cs82_cor8_main
 ```
 
-The complements are built directly in the corollary's own coordinate frame:
-this repository's P48p is the Leech–Sloane 1971 construction that Cor. 8 cites
-for its frame, so the corollary's generators exist verbatim here and no search
-is involved.
-
-**The dimension-45 kissing record.** The same section search as for dimension 43,
-with `--kissing`, which ranks kept candidates by their exact kissing numbers
-and certifies any that beat the tabulated record.
+**Dimension 45.** The same section search as for dimension 43 with
+`--kissing`, which ranks kept candidates by their exact kissing numbers and
+certifies any that beat the tabulated record. Independent runs over P48m and
+P48q reach the same 7,379,838; both certificates are in
+`packings_out/records/dim45-kissing7379838/`.
 
 ```sh
 bazel-bin/sphere_packing/cli/section_search_main --ambient=P48m --ks=3 --pool_cap_per_shell=100000000 --top_keep=64 --kissing
 bazel-bin/sphere_packing/cli/section_search_main --ambient=P48q --ks=3 --pool_cap_per_shell=100000000 --top_keep=64 --kissing
 ```
-
-Independent runs over P48q and P48m reach the same kissing number; both
-certificates are in `packings_out/records/dim45-kissing7379838/`
-(`P48m-d914e7d8` and `P48q-a9e4f1a3`).
 
 ## Minimal norms
 
@@ -168,7 +222,8 @@ norm-2 vector, a norm-6 witness, and identifying the minimal-norm-4 sibling
 neighbour) together with Conway–Sloane; the manual test
 `//sphere_packing/lattices:p48pq_prove_test` upgrades this to a full self-contained
 proof. P48n/P48m rest on the Nebe–Sloane catalogue plus the manual BKZ-40
-probe `//sphere_packing/lattices:p48nm_probe_test`.
+probe `//sphere_packing/lattices:p48nm_probe_test`. The minimal norm of the
+ambient is the one claim a certificate does not re-prove.
 
 ## Source layout (`sphere_packing/`)
 
@@ -188,32 +243,37 @@ re-exported into the root `antipode` namespace, and is the only thing there.
 |---|---|
 | `base/exact` | FLINT-backed `Int`/`Rat` (fmpz/fmpq wrappers) and `IntMat`/`RatMat`/`IntVec`/`RatVec`; factored-rational for δ display |
 | `base/published_records` | exact best-known center densities and kissing numbers (the records to beat); no fallback for untabulated dims |
-| `linalg/linalg` | exact linear algebra on FLINT: `fmpz_mat_det`, canonical HNF, full integer kernel (HNF transform), adjugate, rational inverse, integer linear solve |
+| `linalg/linalg` | exact linear algebra on FLINT: `fmpz_mat_det`, canonical HNF, full integer kernel (HNF transform), adjugate, rational inverse, integer linear solve, fixed sublattice of an automorphism |
 | `linalg/lattice_ops` | fplll wrappers (LLL/BKZ/SVP) + exact Fincke–Pohst enumeration |
 | `linalg/saturation` | Λ ∩ span(tuple): the saturation that makes `K = Λ∩U` exact, plus the content check |
 | `lattices/golay` | binary [24,12,8] Golay code (self-dual, 759 octads) |
-| `lattices/ternary_codes` | self-dual ternary [48,24,15] codes: Pless symmetry, extended QR |
+| `lattices/ternary_codes` | self-dual ternary [48,24,15] codes: Pless symmetry, extended QR; their PSL₂(23) / PSL₂(47) monomial automorphisms (the order-3 seed of the chain), with the signs solved from the code |
 | `lattices/leech` | Leech lattice Λ₂₄ from its defining congruences; 196560 minimal vectors (the fast test ambient) |
 | `lattices/p48pq` | P48p/P48q as the min-6 even neighbour of Construction-A₃(C) |
 | `lattices/p48nm` | P48n (catalogue entry CQ48a) and P48m (Nebe 2014), the other two known extremal even unimodular 48-dim lattices: catalogue Grams embedded as source, coordinatized through orthogonal frames (scale 96); `B·Bᵀ = 96·G` re-verified exactly on every build |
 | `lattices/ambients` | named ambient lattices (Leech/P48p/P48q/P48n/P48m), built once per process and cached; `AmbientGramHash`, the identity every certificate is written against |
-| `core/packing` | Theorem 1: `PackingSpec` in, verified `Packing` out (det L, saturated K, S ⊂ M, δ²); kissing numbers live in `search/contacts` |
+| `core/packing` | the antipode construction: `PackingSpec` in, verified `Packing` out (det L, saturated K, S ⊂ K\*, δ²); kissing numbers live in `search/contacts` |
 | `core/realize_section` | realize a prescribed Gram matrix from a pool of lattice vectors (saturated section) |
-| `core/section_spec` | dual basis of M = K*, S-points from cluster coordinates, the bare s = 1 spec |
+| `core/section_spec` | dual basis of K\*, S-points from cluster coordinates, the bare s = 1 spec |
 | `core/leech_packings` | the published Leech packings V20 and V22 |
 | `core/cs96_sections` | Conway–Sloane 1996, dims 47–44 |
 | `core/chlww25_sections` | Chen et al. (arXiv:2505.02394), Leech dims 23–19 and P48p dims 47/45/44 |
-| `core/cs82_cor8` | the twelve 1982 Cor. 8 sections in closed form, plus the complement chain and floor targets |
+| `core/cs82_cor8` | the twelve 1982 Cor. 8 sections in closed form, plus the complement chain |
+| `core/chain_sections` | the chain's seed √3(E₈⊥E₈) and its sections √3E₆ ⊂ √3E₇ ⊂ √3E₈ as row prefixes of one matrix, the determinant table for k = 6…10 and the nesting check |
 | `core/certificate` | self-contained re-verifiable packing certificates (`*.cert.txtpb`) |
 | `search/cluster_engine` | the general-S maximizer: adjugate dual, realized-β sweep, Tomita max-clique, exact δ² scoring |
 | `search/contacts` | exact per-sphere contact counts against a complete minimal shell |
 | `search/shell_pool` | packed-int8 pools of ambient vectors in norm shells; deep shells sampled as minimal-vector pair sums; complete shells count-CHECKed against the known kissing number and disk-cached |
 | `search/simplex_score` | fast navigation-time scorer for the simplex shape S = {0} ∪ dual unimodular basis; returns an exact δ² lower bound; final re-scores still go through `cluster_engine` |
 | `search/section_search` | parallel simulated-annealing / basin-hopping chains over k-tuples: saturate (`SaturateRowSpan`), LLL-reduce, memoized exact engine score, exact top-list re-scored at full beta cap |
-| `cli/section_search_main` | the stochastic search; found the dim-43 and dim-45 packings |
-| `cli/section_cluster_main` | antipode-cluster pass over a prescribed complement section (closed-form or pool-realized); found the dim-39 packing |
+| `cli/emit_packing` | the certification tail every packing-producing binary shares: one batched minimal-shell sweep for kissing numbers, then a hash-named certificate. In `cli` because it spans `core` and `search` |
+| `cli/section_search_main` | the stochastic search; found the dimension-43 and dimension-45 packings |
 | `cli/cs82_cor8_main` | rebuilds the twelve 1982 Cor. 8 packings and counts their kissing numbers |
-| `cli/verify_main` | independent certificate verifier: rebuilds the ambient, re-verifies everything |
+| `cli/chain_main` | builds the head √3E₆ ⊂ √3E₇ ⊂ √3E₈ of the chain (dims 42, 41, 40) in P48p, P48q or P48n, checks the determinants, re-runs the uncapped β ≤ 1 cluster pass and counts kissing numbers |
+| `cli/section_extension_main` | the section-extension search: minimal-shell sweep by projection onto a closed-form base (`--base=E8|E7|E6|…`), Schur-ranked extensions up to rank 14, exact verification; found K₉ and K₁₀. `--ambient=Leech` runs the same search over Λ₂₄ from its octad √2E₈ |
+| `cli/section_covering_main` | the glue radius ρ²_glue(K) from the classes of K\*/K: the unconditional floor det K·(μ − ρ²_glue) on every one-vector extension, proving each step of the chain optimal |
+| `cli/section_dual_main` | the best one-vector extension of a certified cross-section, exactly: one shortest-vector search in the dual of its complement (det K′ = det K · μ(L\*)), so it sees extension vectors of every norm |
+| `cli/verify_main` | independent certificate verifier: rebuilds the ambient, re-verifies everything; `--kissing` recounts the kissing number |
 | `cli/kissing_scan_main` | exact per-sphere contact counts of a certified packing (one minimal-shell sweep) |
 | `cli/describe_cert_main` | prints a certificate's exact paper-facing data, self-contained (ambient G/μ, section Gram, det K = det L, saturation witness, cluster, factored δ²) |
 | `cli/build_pool_cache_main` | enumerates an ambient's complete minimal shell into the disk cache (hours, once per machine); the only binary that writes it |
@@ -221,13 +281,10 @@ re-exported into the root `antipode` namespace, and is the only thing there.
 ## Citation
 
 ```bibtex
-@misc{sun2026spherepackingskissingnumbers,
-      title={Sphere Packings and Kissing Numbers in Dimensions 39, 43, and 45 from the Antipode Construction}, 
-      author={Xiaoming Sun and Chengu Wang},
-      year={2026},
-      eprint={2607.20359},
-      archivePrefix={arXiv},
-      primaryClass={math.MG},
-      url={https://arxiv.org/abs/2607.20359}, 
+@misc{dorofeev2026optimal,
+  title  = {Optimal Extensions of Cross-Sections: Sphere Packings in Dimensions 38 to 43},
+  author = {Ivan Dorofeev and Xiaoming Sun and Chengu Wang},
+  year   = {2026},
+  note   = {Preprint. Code and certificates: \url{https://github.com/wcgbg/sphere-packing}},
 }
 ```

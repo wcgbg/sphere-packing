@@ -1,10 +1,10 @@
 // The Cor. 8 chain in P48p, fast half: the k = 1..6 complements (packing
 // dims 47..42, with both dimension-45 embeddings) as bare sections
 // (s = 1). Verifies exact det L, exact delta^2 against hardcoded strings
-// (never a "ties the record" relation, which would rot when a new record is
-// adopted), the minimal distance mu = 6, and -- via det_l_matches, since
-// expected_det_l is det K -- the Thm-4 cross-check det L == det K. The
-// deeper k = 7..10 complements (multi-minute) live in cor8_deep_test
+// (never a "ties the delta^2 record" relation, which would rot when a new
+// record is adopted), the minimal distance mu = 6, and -- via det_l_matches,
+// since expected_det_l is det K -- the Thm-4 cross-check det L == det K. The
+// deeper k = 7..10 complements (multi-minute) live in cs82_cor8_slow_test
 // (manual).
 #include "sphere_packing/base/exact.h"
 #include "sphere_packing/core/cs82_cor8.h"

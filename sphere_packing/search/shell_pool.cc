@@ -320,8 +320,9 @@ ShellPool BuildShellPool(const lattices::Ambient &ambient,
           << " -- build it once with `bazel run --config=opt "
              "//sphere_packing/cli:build_pool_cache_main -- --ambient="
           << ambient.name << "` (hours; every later run loads it in seconds)";
-      // Expected row count for the progress line: the kissing number when
-      // enumerating the complete shell, else the requested cap.
+      // Expected row count for the progress line: the ambient lattice's kissing
+      // number (its minimal-shell size) when enumerating the complete shell,
+      // else the requested cap.
       const long goal = want_full ? expected : static_cast<long>(cap);
       Progress progress(std::format("{} minimal shell (norm {})", ambient.name,
                                     mu_s.get_str()),
@@ -340,8 +341,9 @@ ShellPool BuildShellPool(const lattices::Ambient &ambient,
       progress.Done(static_cast<long>(rows));
       if (complete) {
         // The tree was searched out: the shell is complete, so its size must
-        // be the ambient's known kissing number -- a free integrity check of
-        // both the lattice and the enumerator.
+        // be the ambient lattice's known kissing number (its minimal-shell
+        // size, unrelated to any packing kissing record) -- a free integrity
+        // check of both the lattice and the enumerator.
         if (expected > 0)
           CHECK_EQ(static_cast<long>(rows), expected)
               << ambient.name

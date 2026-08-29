@@ -31,10 +31,10 @@ const Certificate &V20Cert() {
   return cert;
 }
 
-TEST(Certificate, RoundTripAndVerify) {
+TEST(Certificate, Delta2ClaimRoundTripAndVerify) {
   const Certificate &cert = V20Cert();
-  // V20 is below the current dim-20 record (Wang25's A20).
-  EXPECT_EQ(cert.record_relation(), "below");
+  // V20 is below the current dim-20 delta^2 record (Wang25's A20).
+  EXPECT_EQ(cert.delta2_record_relation(), "below");
   EXPECT_EQ(cert.s(), 4);
   EXPECT_EQ(cert.dim(), 20);
 
@@ -49,8 +49,8 @@ TEST(Certificate, RoundTripAndVerify) {
   EXPECT_EQ(Rat(read->delta2()), Rat(cert.delta2()));
   EXPECT_EQ(MatFromProto(read->k_basis()), MatFromProto(cert.k_basis()));
   EXPECT_EQ(MatFromProto(read->cluster()), MatFromProto(cert.cluster()));
-  EXPECT_EQ(read->record_relation(), cert.record_relation());
-  EXPECT_EQ(Rat(read->record_delta2()), Rat(cert.record_delta2()));
+  EXPECT_EQ(read->delta2_record_relation(), cert.delta2_record_relation());
+  EXPECT_EQ(Rat(read->delta2_record()), Rat(cert.delta2_record()));
 
   EXPECT_TRUE(VerifyCertificate(*read));
 }
@@ -69,11 +69,11 @@ const Certificate &V20KissingCert() {
 }
 
 // The kissing claim round-trips and is verified point-in-time against the
-// certificate's own record_kissing.
+// certificate's own kissing_record.
 TEST(Certificate, KissingClaimRoundTripAndVerify) {
   const Certificate &cert = V20KissingCert();
   EXPECT_EQ(cert.kissing(), 15360);
-  EXPECT_EQ(cert.record_kissing(), 19448); // dim-20 kissing record
+  EXPECT_EQ(cert.kissing_record(), 19448); // dim-20 kissing record
   EXPECT_EQ(cert.kissing_record_relation(), "below");
 
   const std::string path = TempPath("v20_kissing.cert.txtpb");
@@ -81,7 +81,7 @@ TEST(Certificate, KissingClaimRoundTripAndVerify) {
   auto read = ReadCertificate(path);
   ASSERT_TRUE(read.has_value());
   EXPECT_EQ(read->kissing(), 15360);
-  EXPECT_EQ(read->record_kissing(), 19448);
+  EXPECT_EQ(read->kissing_record(), 19448);
   EXPECT_EQ(read->kissing_record_relation(), "below");
   EXPECT_TRUE(VerifyCertificate(*read));
 }
@@ -111,9 +111,10 @@ TEST(Certificate, RejectsTamperedDelta2) {
   EXPECT_FALSE(VerifyCertificate(cert));
 }
 
-TEST(Certificate, RejectsTamperedRecordRelation) {
+TEST(Certificate, RejectsTamperedDelta2RecordRelation) {
   Certificate cert = V20Cert();
-  cert.set_record_relation("beats"); // V20 does not beat the dim-20 record
+  cert.set_delta2_record_relation(
+      "beats"); // V20 does not beat the dim-20 delta^2 record
   EXPECT_FALSE(VerifyCertificate(cert));
 }
 
@@ -125,7 +126,7 @@ TEST(Certificate, RejectsTamperedAmbientHash) {
 
 // M9: a bare-section certificate (s = 1, empty 0 x k cluster matrix) must
 // round-trip and re-verify -- this is the shape every pure densest-section
-// record uses. Leech, K = one minimal vector: det K = 4, dim 23,
+// delta^2 record uses. Leech, K = one minimal vector: det K = 4, dim 23,
 // delta^2 = (mu/4)^23 / 4 = 1/4.
 TEST(Certificate, SectionOnlyRoundTrip) {
   IntMat k_basis = IntMat::FromRows({lattices::LeechMinimalVectors()[0]});
