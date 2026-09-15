@@ -10,6 +10,8 @@
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "tbb/blocked_range.h"
+#include "tbb/parallel_for.h"
 
 #include <algorithm>
 #include <atomic>
@@ -386,41 +388,30 @@ SectionSearchResult RunSectionSearch(const lattices::Ambient &ambient,
   res.delta2_record = delta2_record->ToRat();
   res.top = top.Extract();
 
-  // Re-score the distinct top sections in parallel. Each find is independent --
-  // it reads only its own k_gram and writes only its own fields -- and
-  // MaximizeCluster is already called concurrently by the chains, so a shared
-  // atomic index over res.top parallelizes cleanly across hardware-concurrency
-  // workers. res.top is not resized here, so distinct-element writes are safe.
-  {
-    std::atomic<size_t> next_find{0};
-    std::vector<std::thread> workers;
-    auto hc = std::max<int32_t>(1, std::thread::hardware_concurrency());
-    workers.reserve(hc);
-    for (int32_t j = 0; j < hc; ++j) {
-      workers.emplace_back([&] {
-        for (;;) {
-          const size_t idx = next_find.fetch_add(1, std::memory_order_relaxed);
-          if (idx >= res.top.size())
-            break;
-          ScoredSection &f = res.top[idx];
-          ClusterResult r =
-              MaximizeCluster(f.k_gram, ambient.mu, dim, final_opts);
-          f.delta2 = r.delta2;
-          f.s = r.s;
-          f.beta = r.beta;
-          f.cluster = std::move(r.cluster);
-          f.scored_beta_cap = final_opts.beta_cap.has_value()
-                                  ? *final_opts.beta_cap
-                                  : ambient.mu / 2;
-          f.truncated = r.truncated;
-          f.beats_delta2_record = r.beats_delta2_record;
-          f.ties_delta2_record = r.ties_delta2_record;
-        }
-      });
-    }
-    for (std::thread &t : workers)
-      t.join();
-  }
+  // Re-score the distinct top sections in parallel.
+  // Each find is independent -- it reads only its own k_gram and writes
+  // only its own fields -- and MaximizeCluster is already called concurrently
+  // by the chains. res.top is not resized here, so distinct-element writes are
+  // safe.
+  tbb::parallel_for(tbb::blocked_range<size_t>(0, res.top.size()),
+                    [&](const tbb::blocked_range<size_t> &range) {
+                      for (size_t idx = range.begin(); idx < range.end();
+                           ++idx) {
+                        ScoredSection &f = res.top[idx];
+                        ClusterResult r = MaximizeCluster(f.k_gram, ambient.mu,
+                                                          dim, final_opts);
+                        f.delta2 = r.delta2;
+                        f.s = r.s;
+                        f.beta = r.beta;
+                        f.cluster = std::move(r.cluster);
+                        f.scored_beta_cap = final_opts.beta_cap.has_value()
+                                                ? *final_opts.beta_cap
+                                                : ambient.mu / 2;
+                        f.truncated = r.truncated;
+                        f.beats_delta2_record = r.beats_delta2_record;
+                        f.ties_delta2_record = r.ties_delta2_record;
+                      }
+                    });
   std::stable_sort(res.top.begin(), res.top.end(),
                    [](const ScoredSection &a, const ScoredSection &b) {
                      return a.delta2 > b.delta2;

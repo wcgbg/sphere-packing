@@ -13,8 +13,8 @@
 // so every cluster condition is an integer comparison against d*beta. The
 // engine enumerates the dual points within d*beta_cap, sweeps beta over the
 // realized distance values, and for each takes a maximum clique (a cluster of
-// diameter <= beta). Everything that decides the answer is exact (Int/Rat);
-// doubles appear only inside the enumeration navigation, always rechecked.
+// diameter <= beta). Exact norms and comparisons certify every found cluster.
+// Certifying the optimum also requires exact_enumeration and no truncation.
 #pragma once
 
 #include "sphere_packing/base/exact.h"
@@ -24,6 +24,11 @@
 namespace antipode::search {
 
 struct ClusterOptions {
+  // Use rational enumeration with exact integer coordinate bounds. Required
+  // for an exhaustive optimality claim; default false keeps stochastic search
+  // fast. A numerical run still returns a valid cluster and density lower
+  // bound.
+  bool exact_enumeration = false;
   // Upper bound on beta (actual, squared distance). Default mu/2 -- generous:
   // all known optima have beta <= 0.54 for mu=4 and <= 0.30 for mu=6. Raising
   // it toward mu (M1b retro pass) lets larger non-simplex clusters compete.
@@ -74,6 +79,10 @@ struct ClusterResult {
   // stopped a clique search; delta2 is then a lower bound on the section's
   // true maximum, not necessarily the maximum itself.
   bool truncated = false;
+  // True only when exact enumeration and the clique sweep certify the optimum
+  // throughout beta_cap. A score_floor is conservatively treated as
+  // uncertified.
+  bool certified = false;
 };
 
 // Maximizes delta^2 over antipode sets in M = K*. k_gram is the actual

@@ -1,11 +1,9 @@
 // Lattice reduction and short-vector enumeration.
 //
-// fplll is used for LLL reduction (getting a good basis); the actual
-// short-vector enumeration is a self-contained exact Fincke-Pohst search on the
-// reduced basis's exact rational Cholesky (LDL^T) decomposition. Thus fplll
-// only ever influences *which* basis we enumerate over -- every reported vector
-// and its norm are computed exactly with GMP, so a float bug in fplll can never
-// produce a wrong count or a spurious vector.
+// EnumerateGramVectorsExact uses rational Fincke--Pohst enumeration with
+// integer coordinate bounds. The other enumeration APIs use double navigation
+// with a fixed safety margin and exact leaf checks: returned vectors are valid,
+// but completeness needs independent certification. fplll supplies reduction.
 #pragma once
 
 #include "sphere_packing/base/exact.h"
@@ -26,9 +24,10 @@ IntMat LLLReduce(const IntMat &B);
 // probes below.
 IntMat StrongReduce(const IntMat &B);
 
-// Every nonzero lattice vector v in Lattice(B) with Norm2(v) <= radius2,
-// returned in ambient integer coordinates. If one_per_pair is true, exactly one
-// of {v, -v} is returned (the lexicographically positive one). If limit > 0,
+// Numerically enumerate nonzero v in Lattice(B) with Norm2(v) <= radius2,
+// returned in ambient integer coordinates and checked exactly. Completeness
+// is not certified. If one_per_pair is true, keep only lex-positive vectors.
+// If limit > 0,
 // the search stops once `limit` vectors have been collected (useful for
 // existence checks -- the enumeration tree is otherwise explored in full).
 std::vector<IntVec> EnumerateShortVectors(const IntMat &B, const Int &radius2,
@@ -39,13 +38,14 @@ std::vector<IntVec> EnumerateShortVectors(const IntMat &B, const Int &radius2,
 // vector (exact Norm2 recheck included) instead of materializing the list --
 // the full minimal shell of P48 is 52.4M vectors, far too many for a
 // std::vector<IntVec>. Enumeration stops early when visit returns false.
-// Returns true iff the tree was explored to completion (the visitor never
-// stopped it), i.e. every qualifying vector was visited exactly once.
+// Returns true iff the floating-point navigation tree was explored to
+// completion (the visitor never stopped it), not a completeness certificate.
 bool VisitShortVectors(const IntMat &B, const Int &radius2, bool one_per_pair,
                        const std::function<bool(const IntVec &)> &visit);
 
-// Every nonzero integer vector y with y^T G y <= radius2, for G a symmetric
-// positive-definite integer Gram matrix (k x k). Returned as length-k integer
+// Numerically enumerate nonzero integer y with y^T G y <= radius2, for G a
+// symmetric positive-definite integer Gram matrix (k x k). Completeness is
+// not certified. Returned as length-k integer
 // vectors. Both y and -y appear unless one_per_pair. This is the dual-space
 // entry point for the cluster engine: enumerate points of Z^k under the form
 // A = adj(K) up to d*beta. The exact quadratic form y^T G y is rechecked on
@@ -57,11 +57,18 @@ bool VisitShortVectors(const IntMat &B, const Int &radius2, bool one_per_pair,
 // *budget_exhausted reporting an early stop. Both exist for lattices whose
 // full shell is far too large to materialize (Gamma_72's minimal shell has
 // 6.2e9 vectors).
-std::vector<IntVec> EnumerateGramVectors(const IntMat &G, const Int &radius2,
-                                         bool one_per_pair = false,
-                                         size_t limit = 0,
-                                         long node_budget = -1,
-                                         bool *budget_exhausted = nullptr);
+std::vector<IntVec> EnumerateGramVectorsFloat(
+    const IntMat &G, const Int &radius2, bool one_per_pair = false,
+    size_t limit = 0, long node_budget = -1, bool *budget_exhausted = nullptr);
+
+// Certified, exhaustive counterpart: every nonzero x with x^T G x <= radius2,
+// once each (or its lexicographically positive half if one_per_pair).
+// Exact rational LDL factors, integer square roots and floor/ceiling divisions
+// determine every branch. No floating point, reduction, leaf limit or node
+// budget is used. Intended for the small-rank proof computations.
+std::vector<IntVec> EnumerateGramVectorsExact(const IntMat &G,
+                                              const Int &radius2,
+                                              bool one_per_pair = false);
 
 // Gram-space StrongReduce for a lattice given only by its symmetric positive
 // definite integer Gram matrix G -- no coordinates (catalogue lattices like
@@ -76,7 +83,8 @@ std::vector<IntVec> EnumerateGramVectors(const IntMat &G, const Int &radius2,
 // row coefficients, CHECK |det U| = 1) and applied to the exact G.
 IntMat ReduceGramWithTransform(const IntMat &G, IntMat *transform = nullptr);
 
-// True iff Lattice(B) contains a nonzero vector of squared norm <= radius2.
+// True if a nonzero vector of squared norm <= radius2 is found and exactly
+// checked. False does not certify absence (the enumeration is numerical).
 // Pass already_reduced=true when B is already the output of StrongReduce.
 bool HasShortVector(const IntMat &B, const Int &radius2,
                     bool already_reduced = false);
@@ -96,7 +104,8 @@ ShortVectorProbe ProbeShortVector(const IntMat &B, const Int &radius2,
                                   long node_budget,
                                   bool already_reduced = false);
 
-// The smallest nonzero squared norm attained in Lattice(B) (exact).
+// Smallest nonzero squared norm found by floating-point enumeration (the
+// returned norm is exact; absence of shorter vectors is not certified here).
 Int MinNorm2Enumerated(const IntMat &B);
 
 // The smallest nonzero squared norm attained in Lattice(B), computed with

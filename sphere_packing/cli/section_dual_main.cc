@@ -1,5 +1,4 @@
-// The best possible one-vector extension of a certified cross-section, found
-// exactly -- by a shortest-vector computation in the dual of its complement.
+// Numerical shortest-vector cross-check in the dual of a section's complement.
 //
 // Let K be a saturated rank-k section of a unimodular ambient Lambda and
 // L = Lambda cap span(K)^perp its complement, V = span(L). Extending K by a
@@ -13,9 +12,11 @@
 // so the whole question is one shortest-vector problem in L^* -- and, unlike a
 // sweep of the ambient's minimal shell, it sees extension vectors of every
 // norm (a long v whose projection is short is exactly what a shell sweep
-// misses). Everything is exact: with D = det L = det K and A = adj(G_L), the
+// misses). With D = det L = det K and A = adj(G_L), the
 // dual norms are (x^T A x)/D for integer x, so the search runs on the integer
-// Gram A.
+// Gram A. Norms are exact, but the enumeration uses floating-point pruning:
+// a reported vector bounds mu(L*) from above, and absence is not certified.
+// section_covering_main supplies the independent exact lower bound.
 //
 // The tool reduces A (Gram-space BKZ), reports the shortest dual vectors it
 // finds, and for each prints the resulting section determinant det K * |w|^2
@@ -51,16 +52,15 @@ ABSL_FLAG(std::string, bound, "",
           "(actual units). Empty = the smallest diagonal entry of the reduced "
           "dual Gram, i.e. the best extension the reduction itself exhibits.");
 ABSL_FLAG(int64_t, node_budget, 200000000,
-          "Enumeration node budget (-1 = unlimited). An exhausted budget makes "
-          "the result an upper bound on mu(L*), never a false minimum.");
-// NOTE: EnumerateGramVectors counts PRE-filter leaves against `limit`, so a
-// positive limit can consume a float artifact and hide a genuinely short
-// vector (CLAUDE.md). Only limit = 0 is sound; the flag exists for quick
-// exploratory runs and is reported in the log when set.
+          "Enumeration node budget (-1 = unlimited). Results are upper bounds "
+          "on mu(L*) even without an early stop: pruning is numerical.");
+// NOTE: EnumerateGramVectorsFloat counts PRE-filter leaves against `limit`, so
+// a positive limit can consume a float artifact and hide a genuinely short
+// vector. Even limit = 0 does not certify completeness; this flag is only
+// an additional early stop for exploratory runs.
 ABSL_FLAG(int64_t, limit, 0,
-          "Stop after this many enumeration leaves (0 = all; ONLY 0 is sound "
-          "-- a positive limit counts pre-filter leaves and can hide a short "
-          "vector).");
+          "Stop after this many candidate leaves (0 = no leaf limit). "
+          "Results remain numerical with either setting.");
 
 namespace antipode::cli {
 namespace {
@@ -125,13 +125,15 @@ int main(int argc, char **argv) {
                   "proves nothing"
                 : "");
   bool exhausted = false;
-  const std::vector<IntVec> hits = linalg::EnumerateGramVectors(
+  const std::vector<IntVec> hits = linalg::EnumerateGramVectorsFloat(
       ared, radius2, /*one_per_pair=*/true, static_cast<size_t>(limit),
       absl::GetFlag(FLAGS_node_budget), &exhausted);
   LOG(INFO) << std::format("{} dual vector(s) found{}", hits.size(),
                            exhausted ? " (NODE BUDGET EXHAUSTED: the minimum "
                                        "below is an upper bound on mu(L*))"
                                      : "");
+  LOG(INFO) << "numerical cross-check only: exact leaf norms do not certify "
+               "enumeration completeness";
 
   const auto rec = base::RecordDelta2(l - 1);
   const double rec_delta = rec.has_value() ? std::sqrt(rec->ToDouble()) : 0.0;
@@ -143,18 +145,19 @@ int main(int argc, char **argv) {
   }
   if (hits.empty()) {
     LOG(INFO) << std::format(
-        "no dual vector of squared norm <= {}: every rank-{} section "
-        "containing this one has determinant > {}",
-        bound.get_str(), k + 1, (Rat(det) * bound).get_str());
+        "no dual vector of squared norm <= {} was found; this numerical run "
+        "does not certify a lower bound",
+        bound.get_str());
     return 0;
   }
   const Rat new_det = Rat(det) * best_norm;
   const double new_delta = Delta(amb.mu, l - 1, new_det);
-  LOG(INFO) << std::format(
-      "*** mu(L*) {} {} = {:.6g} => best rank-{} section det {} => dim {} "
-      "delta = {:.6g} vs record {:.6g}{}",
-      exhausted ? "<=" : "=", best_norm.get_str(), best_norm.get_d(), k + 1,
-      new_det.get_str(), l - 1, new_delta, rec_delta,
-      new_delta > rec_delta ? "  *** BEATS RECORD ***" : "");
+  LOG(INFO) << std::format("*** mu(L*) <= {} = {:.6g} => candidate rank-{} "
+                           "extension det {} => dim {} "
+                           "delta = {:.6g} vs record {:.6g}{}",
+                           best_norm.get_str(), best_norm.get_d(), k + 1,
+                           new_det.get_str(), l - 1, new_delta, rec_delta,
+                           new_delta > rec_delta ? "  *** BEATS RECORD ***"
+                                                 : "");
   return 0;
 }

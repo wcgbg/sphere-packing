@@ -63,7 +63,7 @@ TEST(ChainTargets, MinNormExactlySix) {
     const IntMat g = ChainGram(k);
     for (long i = 0; i < k; ++i)
       EXPECT_EQ(g(i, i), Int(6));
-    EXPECT_TRUE(linalg::EnumerateGramVectors(g, Int(4)).empty())
+    EXPECT_TRUE(linalg::EnumerateGramVectorsFloat(g, Int(4)).empty())
         << "k=" << k << ": a vector of norm <= 4";
   }
 }

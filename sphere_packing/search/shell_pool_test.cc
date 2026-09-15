@@ -93,5 +93,53 @@ TEST(ShellPool, RequireCacheRefusesToEnumerate) {
   EXPECT_EQ(pool.size(), 8u); // the 8 vectors of norm 4, cached nowhere
 }
 
+TEST(ShellPool, CertifyShellAndCacheRoundTrip) {
+  // Skew basis of Z^8 exercises membership independently of coordinate axes.
+  IntMat basis = IntMat::Identity(8);
+  basis.Set(0, 1, 37);
+  const lattices::Ambient amb{"TestZ8", &basis, Int(1), Rat(1), false, 16};
+  const ShellPool pool = SignedAxes();
+  ValidateMinimalShell(pool, amb);
+  const char *tmpdir = std::getenv("TEST_TMPDIR");
+  ASSERT_NE(tmpdir, nullptr);
+  const std::string path = std::string(tmpdir) + "/roundtrip.pool";
+  const auto hash = lattices::AmbientGramHash(basis);
+  SaveShellCache(path, hash, pool);
+  const ShellPool loaded = LoadShellCache(path, hash, Int(1), 16, 8);
+  ValidateMinimalShell(loaded, amb);
+  for (size_t i = 0; i < pool.size(); ++i)
+    EXPECT_EQ(pool.Get(i), loaded.Get(i));
+}
+
+// ValidateMinimalShell CHECKs inside a TBB parallel region, and earlier tests
+// in this process leave TBB's worker threads alive, so the default fork()
+// death-test style can die without the expected message. The threadsafe style
+// re-executes the binary for the death statement instead.
+TEST(ShellPool, CertificationRejectsDuplicateDespiteCorrectCountAndNorms) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  const IntMat basis = IntMat::Identity(8);
+  const lattices::Ambient amb{"TestZ8", &basis, Int(1), Rat(1), false, 16};
+  const ShellPool axes = SignedAxes();
+  ShellPool bad(8);
+  bad.BeginShell(Int(1));
+  for (size_t i = 0; i < axes.size(); ++i)
+    bad.Add(axes.Get(i == 0 ? 1 : i));
+  EXPECT_DEATH(ValidateMinimalShell(bad, amb), "duplicate shell rows");
+}
+
+TEST(ShellPool, CertificationRejectsNonmemberDespiteCorrectCountAndNorms) {
+  GTEST_FLAG_SET(death_test_style, "threadsafe");
+  ShellPool bad(4);
+  bad.BeginShell(Int(4));
+  bad.Add(IntVec{1, 1, 1, 1}); // norm 4 but not in 2Z^4
+  for (long i = 0; i < 7; ++i) {
+    IntVec v(4);
+    v.Set(i / 2, i % 2 ? 2 : -2);
+    bad.Add(v);
+  }
+  EXPECT_DEATH(ValidateMinimalShell(bad, ScaledZ4()),
+               "not in the ambient lattice");
+}
+
 } // namespace
 } // namespace antipode::search

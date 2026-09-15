@@ -81,6 +81,61 @@ TEST(ClusterEngine, A23Collinear) {
   }
 }
 
+TEST(ClusterEngine, CertifiedOptimumMatchesAllSubsets) {
+  // K*=Z^2/sqrt(2), beta<=1: all eligible points are in {-1,0,1}^2.
+  // Independently score every subset containing the origin (256 subsets).
+  const IntMat g = {{2, 0}, {0, 2}};
+  std::vector<IntVec> points;
+  for (long a = -1; a <= 1; ++a)
+    for (long b = -1; b <= 1; ++b)
+      if (a || b)
+        points.push_back(IntVec{a, b});
+  Rat optimum;
+  for (unsigned mask = 0; mask < (1u << points.size()); ++mask) {
+    std::vector<IntVec> cluster{IntVec{0, 0}};
+    for (size_t i = 0; i < points.size(); ++i)
+      if (mask & (1u << i))
+        cluster.push_back(points[i]);
+    Int diameter(0);
+    for (const IntVec &a : cluster)
+      for (const IntVec &b : cluster) {
+        const Int dx = a[0] - b[0], dy = a[1] - b[1];
+        const Int d = dx * dx + dy * dy;
+        if (d > diameter)
+          diameter = d;
+      }
+    if (diameter > 2)
+      continue;
+    const Rat beta(diameter, Int(2));
+    const Rat s(static_cast<long>(cluster.size()));
+    const Rat score = s * s * RPow((Rat(2) - beta) / 4, 2) / 4;
+    if (score > optimum)
+      optimum = score;
+  }
+  ClusterOptions opts;
+  opts.beta_cap = Rat(1);
+  opts.exact_enumeration = true;
+  auto result = MaximizeCluster(g, Rat(2), 2, opts);
+  EXPECT_TRUE(result.certified);
+  EXPECT_EQ(result.delta2, optimum);
+  opts.max_points = 1;
+  result = MaximizeCluster(g, Rat(2), 2, opts);
+  EXPECT_TRUE(result.truncated);
+  EXPECT_FALSE(result.certified);
+  EXPECT_LE(result.delta2, optimum);
+  opts.max_points = 0;
+  opts.max_clique_nodes = 1;
+  result = MaximizeCluster(g, Rat(2), 2, opts);
+  EXPECT_TRUE(result.truncated);
+  EXPECT_FALSE(result.certified);
+  opts.max_clique_nodes = 0;
+  opts.score_floor = optimum * 100;
+  EXPECT_FALSE(MaximizeCluster(g, Rat(2), 2, opts).certified);
+  opts.score_floor.reset();
+  opts.exact_enumeration = false;
+  EXPECT_FALSE(MaximizeCluster(g, Rat(2), 2, opts).certified);
+}
+
 // M6: the engine runs an int64 fast path when checked magnitude bounds admit
 // it and the exact fmpz pipeline otherwise. Scaling K by c leaves the dual
 // point set (integer coordinates) unchanged while scaling every realized beta
@@ -194,7 +249,7 @@ TEST(ClusterEngine, GramEnumMatchesBruteForce) {
       }
     const Int radius(5 + trial % 12); // <= 16; |coord| <= sqrt(16/3) < 3
 
-    std::vector<IntVec> vs = linalg::EnumerateGramVectors(G, radius);
+    std::vector<IntVec> vs = linalg::EnumerateGramVectorsFloat(G, radius);
     for (const IntVec &y : vs)
       EXPECT_LE(linalg::QuadForm(G, y),
                 radius); // exactness of every emitted vector

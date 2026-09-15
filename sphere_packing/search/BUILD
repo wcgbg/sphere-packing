@@ -52,19 +52,18 @@ cc_library(
     name = "shell_pool",
     srcs = ["shell_pool.cc"],
     hdrs = ["shell_pool.h"],
-    # BuildShellPool samples deeper shells on std::thread workers; pthread is needed
-    # to link them on the Linux CI (a no-op on macOS, where libSystem provides
-    # pthread).
     linkopts = ["-pthread"],
     deps = [
         "//sphere_packing/base:exact",
         "//sphere_packing/lattices:ambients",
         "//sphere_packing/lattices:leech",
+        "//sphere_packing/linalg",
         "//sphere_packing/linalg:lattice_ops",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
         "@boost.iostreams//:boost.iostreams",
         "@boost.unordered//:boost.unordered",
+        "@onetbb//:tbb",
     ],
 )
 
@@ -123,6 +122,7 @@ cc_library(
         "//sphere_packing/linalg:saturation",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
+        "@onetbb//:tbb",
     ],
 )
 

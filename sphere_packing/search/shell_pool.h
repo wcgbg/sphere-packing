@@ -113,8 +113,9 @@ struct ShellPoolOptions {
   // takes far longer than the sampled shells). Loads are verified: ambient
   // Gram hash, per-row exact norms, and the row count against the known
   // minimal-shell size (the ambient lattice's kissing number). The cache is a
-  // performance artifact, never a proof input -- anything that reaches a claim
-  // is re-verified from scratch by BuildPacking / verify_main.
+  // performance artifact. Exact kissing counts additionally require membership
+  // and distinctness validation with ValidateMinimalShell; verify_main
+  // --kissing performs that validation before counting.
   std::string cache_dir;
 
   // The complete minimal shell must already sit in cache_dir: BuildShellPool
@@ -136,7 +137,7 @@ std::string ShellCachePath(const std::string &cache_dir,
 // are sampled as sums of minimal-vector pairs. Every vector is CHECK-verified
 // to have its shell's exact scaled norm.
 ShellPool BuildShellPool(const lattices::Ambient &ambient,
-                    const ShellPoolOptions &opts = {});
+                         const ShellPoolOptions &opts = {});
 
 // On-disk cache of a complete minimal shell (exposed for tests and for the
 // binaries that only sweep the shell; BuildShellPool calls these internally).
@@ -150,5 +151,15 @@ void SaveShellCache(const std::string &path, uint64_t basis_hash,
                     const ShellPool &pool);
 ShellPool LoadShellCache(const std::string &path, uint64_t basis_hash,
                          const Int &norm2, long expected_rows, int dim);
+
+// Certifies that pool is the complete minimal shell, conditional on the
+// ambient's published minimum and num_minimal_vectors. Checks every norm,
+// membership in the integer row span of basis, and pairwise distinctness.
+// Membership is x*B^-1 integral, implemented by exact modular congruences;
+// duplicate detection compares full rows, never hashes alone. Uses about
+// 4*pool.size() extra bytes for a sorted index and does not reorder the pool.
+// CHECK-fails on invalid input; threads parallelizes the membership checks.
+void ValidateMinimalShell(const ShellPool &pool,
+                          const lattices::Ambient &ambient);
 
 } // namespace antipode::search

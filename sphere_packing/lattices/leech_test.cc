@@ -79,7 +79,7 @@ TEST(Leech, Sqrt2E8OnAnOctad) {
     for (int j = 0; j < 8; ++j)
       EXPECT_EQ(g(i, j) % Int(2), Int(0)); // 2 * Cartan
   }
-  EXPECT_TRUE(linalg::EnumerateGramVectors(g, Int(2)).empty());
+  EXPECT_TRUE(linalg::EnumerateGramVectorsFloat(g, Int(2)).empty());
   EXPECT_EQ(linalg::Det(linalg::ActualGram(IntMat::FromRows(LeechSqrt2ERows(7)),
                                            Int(8))),
             Int(2 * 128)); // sqrt(2)E7: 2^7 * det E7

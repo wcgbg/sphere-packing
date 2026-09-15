@@ -121,6 +121,25 @@ cc_binary(
         "//sphere_packing/search:cluster_engine",
         "//sphere_packing/search:contacts",
         "//sphere_packing/search:shell_pool",
+        "@onetbb//:tbb",
+        "@abseil-cpp//absl/flags:flag",
+        "@abseil-cpp//absl/flags:parse",
+        "@abseil-cpp//absl/flags:usage",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+    ],
+)
+
+cc_binary(
+    name = "section_cluster_main",
+    srcs = ["section_cluster_main.cc"],
+    malloc = "@mimalloc",
+    deps = [
+        ":logging",
+        "//sphere_packing/base:exact",
+        "//sphere_packing/core:certificate",
+        "//sphere_packing/linalg",
+        "//sphere_packing/search:cluster_engine",
         "@abseil-cpp//absl/flags:flag",
         "@abseil-cpp//absl/flags:parse",
         "@abseil-cpp//absl/flags:usage",

@@ -54,10 +54,10 @@ TEST(Cs82Cor8Targets, BasesMatchGrams) {
 // basis itself provides norm-6 vectors.
 TEST(Cs82Cor8Targets, MinNormExactlySix) {
   std::vector<IntMat> targets = {
-      Cs82Cor8AnGram(1),  Cs82Cor8AnGram(2),  Cs82Cor8AnGram(3),
-      Cs82Cor8DnGram(3),  Cs82Cor8DnGram(4),  Cs82Cor8DnGram(5),
-      Cs82Cor8DnGram(6),  Cs82Cor8DnGram(7),  Cs82Cor8SnGram(7),
-      Cs82Cor8SnGram(8),  Cs82Cor8SnGram(9),  Cs82Cor8SnGram(10),
+      Cs82Cor8AnGram(1), Cs82Cor8AnGram(2), Cs82Cor8AnGram(3),
+      Cs82Cor8DnGram(3), Cs82Cor8DnGram(4), Cs82Cor8DnGram(5),
+      Cs82Cor8DnGram(6), Cs82Cor8DnGram(7), Cs82Cor8SnGram(7),
+      Cs82Cor8SnGram(8), Cs82Cor8SnGram(9), Cs82Cor8SnGram(10),
   };
   for (const IntMat &g : targets) {
     bool has_norm6_diag = false;
@@ -67,7 +67,7 @@ TEST(Cs82Cor8Targets, MinNormExactlySix) {
         has_norm6_diag = true;
     }
     EXPECT_TRUE(has_norm6_diag);
-    EXPECT_TRUE(linalg::EnumerateGramVectors(g, Int(4)).empty())
+    EXPECT_TRUE(linalg::EnumerateGramVectorsFloat(g, Int(4)).empty())
         << "target has a vector of norm <= 4";
   }
 }

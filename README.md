@@ -2,8 +2,9 @@
 
 The search and verification code behind the [paper](https://arxiv.org/abs/2607.20359).
 Every packing here is an antipode packing over a cross-section of an extremal
-even unimodular 48-dimensional lattice, every claim is verified in exact
-arithmetic, and every packing ships as a machine-checkable certificate.
+even unimodular 48-dimensional lattice, and every packing ships as a
+machine-checkable certificate. The verification uses exact arithmetic and
+the stated literature inputs for the ambient lattices.
 
 ## Results
 
@@ -19,12 +20,14 @@ arithmetic, and every packing ships as a machine-checkable certificate.
 | 42 | cross-section (CS82) | 3¹⁸ / 2²² = 92.36… | complement of √3E₆ | yes | 3¹⁷·⁵ / 2²¹ = 106.65… |
 | 43 | cross-section (CS82) | 3¹⁹ / 2²²·⁵ = 195.94… | 6 translates over a rank-5 section (s = 6, β = 7/24, det K = 3072) | no | 137²¹·⁵ / (2¹¹¹·⁵·3²¹) = 226.51… |
 
-**Kissing numbers.** The twelve CS82 cross-section packings (dimensions
-38–47) never had theirs computed; reconstructed in closed form and counted
-exactly, they exceed the previously tabulated bounds in dimensions 42–47. The
-chain does better still in dimensions 40–42, and an antipode packing of s = 4
-translates over the rank-3 section 2√2A₃\* of P48m (also P48q), β = 1/4,
-ties the density record in dimension 45 and beats its kissing number.
+**Kissing numbers.** We are not aware of previously published kissing counts
+for the twelve CS82 cross-section packings (dimensions 38–47). We reconstruct
+them in closed form and compute their kissing numbers exactly, exceeding the
+previously tabulated bounds in dimensions 42–47. The chain does better still
+in dimensions 40–42. In dimension 45 we realize
+[Chen et al.'s section and simplex parameters](https://arxiv.org/html/2505.02394v1#S3.SS6)
+in P48m and P48q: s = 4 translates over 2√2A₃\*, β = 1/4. These embeddings
+retain their density and improve the tabulated kissing bound.
 
 | dim | previously tabulated | CS82 | this paper |
 |---|---|---|---|
@@ -37,9 +40,11 @@ ties the density record in dimension 45 and beats its kissing number.
 | 46 | 5,318,060 | **12,309,600** | |
 | 47 | 9,741,412 | **23,766,960** | |
 
-Every claim is verified in exact arithmetic: fplll is used for lattice
-reduction and enumeration, but every value it influences is rechecked
-exactly.
+Searches use lattice reduction and floating-point enumeration. Exact leaf
+checks certify the vectors they find, but do not certify completeness.
+The paper's glue radii and bounded cluster optima use rational enumeration
+with exact integer branch bounds; kissing counts use independently validated
+complete shells. See [the verification commands and guarantees](paper/verification/README.md).
 
 ## Certificates
 
@@ -78,11 +83,13 @@ bazel test  --config=opt //sphere_packing/...
 ## Verify the packings
 
 `verify_main` rebuilds the ambient from its published construction and
-re-proves every claim of a certificate (membership, saturation of the section,
+checks the certificate identities (membership, saturation of the section,
 S ⊂ K\*, β, det L = det K, δ², the δ² record comparison and, with
 `--kissing`, the kissing record comparison) in exact rational arithmetic;
-`--kissing` recounts the kissing number, which needs the ambient's complete
-minimal shell.
+`--kissing` validates the cached shell's exact norms, lattice membership and
+distinctness, then recounts the kissing number. Completeness follows from
+the published minimum and shell size. The membership checks run in multi-threads,  
+and sorting and contact counting are serial.
 
 ```sh
 bazel build --config=opt //sphere_packing/cli/...
@@ -164,11 +171,13 @@ laminated lattices Λ₁₅, Λ₁₄ exactly.)
 **Optimality of every step.** `section_covering_main <cert>` computes
 ρ²_glue(K) of a certified section exactly, by enumerating all det K classes
 of K\*/K, and prints the floor det K · (6 − ρ²_glue) on every rank-(k+1)
-extension — the table above. `section_dual_main <cert>` solves the
-one-vector-extension problem directly instead, as a shortest-vector problem
-in the dual of the complement (det(K + Zv) = det K · |π_V(v)|² and
-π_V(Λ) = L\*), so it sees extension vectors of every norm; for √3E₈ → K₉ its
-enumeration ran to completion and returned the same μ(L\*) = 10/3.
+extension — the table above. Its rational enumeration uses integer square
+roots and floor/ceiling divisions for complete branch bounds.
+`section_cluster_main --beta_cap=1 <cert>` certifies the bounded cluster
+optimum with that same enumerator and an uncapped maximum-clique search.
+`section_dual_main <cert>` is a numerical shortest-vector cross-check in the
+dual of the complement. It finds a vector of squared norm 10/3 for √3E₈;
+the exact glue bound and an attaining extension prove that this is the minimum.
 
 ```sh
 for c in packings_out/records/dim4[0-2]-*/P48p-*.cert.txtpb \
@@ -182,7 +191,7 @@ bazel-bin/sphere_packing/cli/section_dual_main packings_out/records/dim40-delta4
 vectors: each tuple is completed to the saturated section it spans,
 LLL-reduced, and scored by `simplex_score` (an exact δ² lower bound over
 near-simplex clusters of the dual); the best sections are re-scored
-exhaustively by `cluster_engine` (all short dual points, then a maximum clique
+by `cluster_engine` (numerically enumerated short dual points, then a maximum clique
 over admissible pairs for every realizable diameter β). Certificates land in
 `packings_out/runs/`; the copies backing the paper were promoted by hand into
 `packings_out/records/dim43-delta226/`.
@@ -204,9 +213,12 @@ to `packings_out/reproductions/cs82cor8/`.
 bazel-bin/sphere_packing/cli/cs82_cor8_main
 ```
 
-**Dimension 45.** The same section search as for dimension 43 with
-`--kissing`, which ranks kept candidates by their exact kissing numbers and
-certifies any that beat the tabulated record. Independent runs over P48m and
+**Dimension 45.** The section isometry type and four-point simplex parameters
+come from Chen et al.'s construction in P48p. Their paper supplies Gram data
+without embedding coordinates or a kissing count; the counts here are for
+our explicit P48m and P48q embeddings. We use the dimension-43 section search
+with `--kissing` to rank candidates by their exact kissing numbers and
+certify improvements over the tabulated bound. Independent runs over P48m and
 P48q reach the same 7,379,838; both certificates are in
 `packings_out/records/dim45-kissing7379838/`.
 
@@ -217,13 +229,11 @@ bazel-bin/sphere_packing/cli/section_search_main --ambient=P48q --ks=3 --pool_ca
 
 ## Minimal norms
 
-P48p/P48q's minimal norm 6 rests on fast exact checks (even + unimodular, no
-norm-2 vector, a norm-6 witness, and identifying the minimal-norm-4 sibling
-neighbour) together with Conway–Sloane; the manual test
-`//sphere_packing/lattices:p48pq_prove_test` upgrades this to a full self-contained
-proof. P48n/P48m rest on the Nebe–Sloane catalogue plus the manual BKZ-40
-probe `//sphere_packing/lattices:p48nm_probe_test`. The minimal norm of the
-ambient is the one claim a certificate does not re-prove.
+The minimum 6 of P48p/P48q is a literature input from their published
+constructions; P48n/P48m use the Nebe–Sloane catalogue. Exact evenness,
+unimodularity and norm-6 witnesses are checked computationally. Numerical
+short-vector probes are cross-checks, not independent nonexistence proofs.
+The certificate verifier does not re-prove the P48 ambient minimum.
 
 ## Source layout (`sphere_packing/`)
 
@@ -244,7 +254,7 @@ re-exported into the root `antipode` namespace, and is the only thing there.
 | `base/exact` | FLINT-backed `Int`/`Rat` (fmpz/fmpq wrappers) and `IntMat`/`RatMat`/`IntVec`/`RatVec`; factored-rational for δ display |
 | `base/published_records` | exact best-known center densities and kissing numbers (the records to beat); no fallback for untabulated dims |
 | `linalg/linalg` | exact linear algebra on FLINT: `fmpz_mat_det`, canonical HNF, full integer kernel (HNF transform), adjugate, rational inverse, integer linear solve, fixed sublattice of an automorphism |
-| `linalg/lattice_ops` | fplll wrappers (LLL/BKZ/SVP) + exact Fincke–Pohst enumeration |
+| `linalg/lattice_ops` | fplll wrappers; fast numerical enumeration with exact leaf checks; separate rational Fincke–Pohst enumeration for proofs |
 | `linalg/saturation` | Λ ∩ span(tuple): the saturation that makes `K = Λ∩U` exact, plus the content check |
 | `lattices/golay` | binary [24,12,8] Golay code (self-dual, 759 octads) |
 | `lattices/ternary_codes` | self-dual ternary [48,24,15] codes: Pless symmetry, extended QR; their PSL₂(23) / PSL₂(47) monomial automorphisms (the order-3 seed of the chain), with the signs solved from the code |
@@ -272,8 +282,9 @@ re-exported into the root `antipode` namespace, and is the only thing there.
 | `cli/chain_main` | builds the head √3E₆ ⊂ √3E₇ ⊂ √3E₈ of the chain (dims 42, 41, 40) in P48p, P48q or P48n, checks the determinants, re-runs the uncapped β ≤ 1 cluster pass and counts kissing numbers |
 | `cli/section_extension_main` | the section-extension search: minimal-shell sweep by projection onto a closed-form base (`--base=E8|E7|E6|…`), Schur-ranked extensions up to rank 14, exact verification; found K₉ and K₁₀. `--ambient=Leech` runs the same search over Λ₂₄ from its octad √2E₈ |
 | `cli/section_covering_main` | the glue radius ρ²_glue(K) from the classes of K\*/K: the unconditional floor det K·(μ − ρ²_glue) on every one-vector extension, proving each step of the chain optimal |
-| `cli/section_dual_main` | the best one-vector extension of a certified cross-section, exactly: one shortest-vector search in the dual of its complement (det K′ = det K · μ(L\*)), so it sees extension vectors of every norm |
-| `cli/verify_main` | independent certificate verifier: rebuilds the ambient, re-verifies everything; `--kissing` recounts the kissing number |
+| `cli/section_cluster_main` | certifies a section's bounded cluster optimum with exact enumeration and uncapped clique search |
+| `cli/section_dual_main` | numerical shortest-vector cross-check in the complementary dual; norms are exact, completeness is not certified |
+| `cli/verify_main` | checks certificate identities with the stated ambient inputs; `--kissing` validates the complete shell and recounts contacts |
 | `cli/kissing_scan_main` | exact per-sphere contact counts of a certified packing (one minimal-shell sweep) |
 | `cli/describe_cert_main` | prints a certificate's exact paper-facing data, self-contained (ambient G/μ, section Gram, det K = det L, saturation witness, cluster, factored δ²) |
 | `cli/build_pool_cache_main` | enumerates an ambient's complete minimal shell into the disk cache (hours, once per machine); the only binary that writes it |

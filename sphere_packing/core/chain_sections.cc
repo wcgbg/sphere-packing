@@ -111,9 +111,11 @@ SeedRoots SeedE8E8Roots(const IntMat &fixed, const Int &scale) {
   CHECK_EQ(fixed.Rows(), kFixedRank);
   const long n = fixed.Cols();
   const Int min_scaled = Int(6) * scale; // norm 6 in the ambient's units
-  // Coefficient vectors of the norm-6 vectors of F, both signs.
+  // Coefficient vectors of the norm-6 vectors of F, both signs. The count
+  // below is a completeness claim (all 480 roots), so use the certified
+  // exact enumeration; `fixed` is already LLL-reduced.
   const std::vector<IntVec> coeffs =
-      linalg::EnumerateGramVectors(linalg::Gram(fixed), min_scaled);
+      linalg::EnumerateGramVectorsExact(linalg::Gram(fixed), min_scaled);
   CHECK_EQ(static_cast<long>(coeffs.size()), kRootCount)
       << "expected 480 minimal vectors in sqrt(3)(E8 + E8)";
   IntMat roots(kRootCount, n);

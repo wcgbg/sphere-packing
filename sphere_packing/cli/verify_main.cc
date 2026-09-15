@@ -74,6 +74,7 @@ bool RecountKissing(
       const search::ShellPool pool = search::LoadShellCache(
           path, lattices::AmbientGramHash(*amb.basis), mu_scaled,
           amb.num_minimal_vectors, static_cast<int>(amb.basis->Cols()));
+      search::ValidateMinimalShell(pool, amb);
       search::ScanMinimalShell(pool, amb.num_minimal_vectors, jobs);
     }
     for (size_t i = 0; i < claims.size(); ++i) {

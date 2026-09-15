@@ -81,4 +81,5 @@ packings_out/pool_cache/
 packings_out/runs/
 packings_out/*.inc
 prev_paper/
+output/
 

@@ -99,12 +99,51 @@ RatMat CholeskyLDL(const IntMat &G) {
   return q;
 }
 
+// Exact Fincke--Pohst recursion. At level i, t = p/b and
+// D_i (x_i + t)^2 <= radius - used. Thus |b*x_i + p| <= h, where
+// h = floor(sqrt(floor((radius-used)*b^2/D_i))). Integer floor/ceiling
+// division gives the COMPLETE coordinate interval, including its boundary.
+// Neither branch pruning nor coordinate bounds use floating point.
+void ExactEnumRec(const RatMat &q, const Rat &radius, long i, const Rat &used,
+                  IntVec *x, bool one_per_pair, std::vector<IntVec> *out) {
+  Rat t;
+  for (long j = i + 1; j < x->size(); ++j)
+    t += q(i, j) * Rat((*x)[j]);
+  const Rat dii = q(i, i);
+  const Int p = t.get_num(), b = t.get_den();
+  const Rat rem = (radius - used) / dii;
+  CHECK(rem >= 0);
+  Int h = rem.get_num() * b * b / rem.get_den();
+  fmpz_sqrt(h.raw(), h.raw()); // h = floor(sqrt(rem * b^2))
+  Int lo = -h - p, hi = h - p;
+  fmpz_cdiv_q(lo.raw(), lo.raw(), b.raw()); // lo = ceil((-h-p)/b)
+  fmpz_fdiv_q(hi.raw(), hi.raw(), b.raw()); // hi = floor((h-p)/b)
+  for (Int z = lo; z <= hi; z += 1) {
+    x->Set(i, z);
+    const Rat offset = Rat(z) + t;
+    const Rat next = used + dii * offset * offset;
+    CHECK(next <= radius);
+    if (i > 0) {
+      ExactEnumRec(q, radius, i - 1, next, x, one_per_pair, out);
+    } else {
+      for (long j = 0; j < x->size(); ++j) {
+        if ((*x)[j] == 0)
+          continue;
+        if (!one_per_pair || (*x)[j] > 0)
+          out->push_back(*x);
+        break; // omit zero and, optionally, the lexicographically negative half
+      }
+    }
+  }
+  x->Set(i, 0);
+}
+
 // Recursive Fincke-Pohst navigated in double precision with a safety margin on
 // the radius: emit every integer coefficient vector x whose double-evaluated
 // Q(x) = sum_i d[i][i] (x_i + sum_{j>i} d[i][j] x_j)^2 <= radius_margin. Every
-// emitted vector is exactly rechecked by the caller, and the margin (far larger
-// than the accumulated float error) guarantees no exact solution is pruned; the
-// known kissing numbers cross-check that the navigation misses nothing.
+// emitted vector is exactly rechecked by the caller. The fixed margin is a
+// numerical safeguard, NOT a proved error bound: completeness needs a separate
+// certificate (e.g. a validated shell of known size), or the exact API below.
 // Exact test applied to a leaf before it is collected. With `gram` unset every
 // leaf is kept (the float navigation's job) and the caller rechecks exactly.
 // With it set, only coefficient vectors x with
@@ -355,10 +394,11 @@ std::vector<std::vector<long>> EnumerateCoeffs(const IntMat &bred,
                              budget_exhausted);
 }
 
-std::vector<IntVec> EnumerateGramVectors(const IntMat &G, const Int &radius2,
-                                         bool one_per_pair, size_t limit,
-                                         long node_budget,
-                                         bool *budget_exhausted) {
+std::vector<IntVec> EnumerateGramVectorsFloat(const IntMat &G,
+                                              const Int &radius2,
+                                              bool one_per_pair, size_t limit,
+                                              long node_budget,
+                                              bool *budget_exhausted) {
   const long k = G.Rows();
   if (k == 0)
     return {};
@@ -376,6 +416,25 @@ std::vector<IntVec> EnumerateGramVectors(const IntMat &G, const Int &radius2,
       continue;
     out.push_back(std::move(y));
   }
+  return out;
+}
+
+std::vector<IntVec> EnumerateGramVectorsExact(const IntMat &G,
+                                              const Int &radius2,
+                                              bool one_per_pair) {
+  CHECK_EQ(G.Rows(), G.Cols());
+  for (long i = 0; i < G.Rows(); ++i)
+    for (long j = 0; j < i; ++j)
+      CHECK(G(i, j) == G(j, i)) << "Gram matrix must be symmetric";
+  CHECK(radius2 >= 0);
+  std::vector<IntVec> out;
+  if (G.Rows() == 0)
+    return out;
+  const RatMat q = CholeskyLDL(G);
+  IntVec x(G.Rows());
+  ExactEnumRec(q, Rat(radius2), G.Rows() - 1, Rat(0), &x, one_per_pair, &out);
+  for (const IntVec &v : out)
+    CHECK(QuadForm(G, v) <= radius2); // independent exact leaf check
   return out;
 }
 

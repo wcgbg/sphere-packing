@@ -6,6 +6,8 @@
 
 #include <algorithm>
 #include <numeric>
+#include <set>
+#include <string>
 #include <vector>
 
 namespace antipode::linalg {
@@ -186,7 +188,7 @@ TEST(LatticeOps, ReduceGramWithTransformE8) {
 
   // Isometry invariants survive: det, min norm, kissing number.
   EXPECT_EQ(Det(red), Det(g));
-  const std::vector<IntVec> shell = EnumerateGramVectors(red, Int(8));
+  const std::vector<IntVec> shell = EnumerateGramVectorsFloat(red, Int(8));
   EXPECT_EQ(shell.size(), 240u);
   for (const IntVec &y : shell)
     EXPECT_TRUE(QuadForm(red, y) == Int(8));
@@ -196,15 +198,80 @@ TEST(LatticeOps, EnumerateGramVectorsLimitAndBudget) {
   const IntMat g = Gram(TwoE8());
   // A leaf limit returns at most that many vectors (post-filter it may be
   // fewer, but E8's shell has no float-margin junk at radius 8).
-  const std::vector<IntVec> some =
-      EnumerateGramVectors(g, Int(8), /*one_per_pair=*/false, /*limit=*/10);
+  const std::vector<IntVec> some = EnumerateGramVectorsFloat(
+      g, Int(8), /*one_per_pair=*/false, /*limit=*/10);
   EXPECT_EQ(some.size(), 10u);
   bool exhausted = false;
   const std::vector<IntVec> budgeted =
-      EnumerateGramVectors(g, Int(8), /*one_per_pair=*/false, /*limit=*/0,
-                           /*node_budget=*/5, &exhausted);
+      EnumerateGramVectorsFloat(g, Int(8), /*one_per_pair=*/false, /*limit=*/0,
+                                /*node_budget=*/5, &exhausted);
   EXPECT_TRUE(exhausted);
   EXPECT_LT(budgeted.size(), 240u);
+}
+
+std::set<std::string> VectorKeys(const std::vector<IntVec> &vs) {
+  std::set<std::string> keys;
+  for (const IntVec &v : vs) {
+    std::string key;
+    for (long i = 0; i < v.size(); ++i)
+      key += v[i].get_str() + ",";
+    EXPECT_TRUE(keys.insert(key).second) << "duplicate vector " << key;
+  }
+  return keys;
+}
+
+TEST(LatticeOps, ExactEnumerationMatchesIndependentBox) {
+  // A2 and a skew positive form: exercise rational shifts of both signs,
+  // empty coordinate intervals, and vectors exactly on the boundary.
+  for (const IntMat &g : {IntMat{{2, -1}, {-1, 2}}, IntMat{{5, 7}, {7, 10}}}) {
+    for (long radius = 0; radius <= 12; ++radius) {
+      std::vector<IntVec> expected;
+      // Cauchy--Schwarz gives |x_i|^2 <= radius*(G^-1)_ii <= 120.
+      for (long a = -11; a <= 11; ++a)
+        for (long b = -11; b <= 11; ++b) {
+          const IntVec v{a, b};
+          if ((a || b) && QuadForm(g, v) <= Int(radius))
+            expected.push_back(v);
+        }
+      EXPECT_EQ(VectorKeys(EnumerateGramVectorsExact(g, Int(radius))),
+                VectorKeys(expected));
+    }
+  }
+}
+
+TEST(LatticeOps, ExactEnumerationBeyondDoublePrecision) {
+  // The two diagonal entries collapse to the same double, yet only one pair
+  // belongs to the ball. Scaling further exercises arbitrary precision.
+  const Int a("10000000000000000000000000000000000000000");
+  IntMat g(2, 2);
+  g.Set(0, 0, a);
+  g.Set(1, 1, a + 1);
+  EXPECT_EQ(VectorKeys(EnumerateGramVectorsExact(g, a)),
+            VectorKeys({IntVec{1, 0}, IntVec{-1, 0}}));
+  EXPECT_EQ(EnumerateGramVectorsExact(g, a + 1).size(), 4u);
+
+  // A unimodularly skewed Z^2: short vectors have coefficients too large to
+  // fit in a machine integer. A long/double coefficient loop would lose them.
+  g.Set(0, 0, 1);
+  g.Set(0, 1, a);
+  g.Set(1, 0, a);
+  g.Set(1, 1, a * a + 1);
+  const auto vs = EnumerateGramVectorsExact(g, Int(1));
+  IntVec skew_pos(2), skew_neg(2);
+  skew_pos.Set(0, -a);
+  skew_pos.Set(1, 1);
+  skew_neg.Set(0, a);
+  skew_neg.Set(1, -1);
+  EXPECT_EQ(VectorKeys(vs),
+            VectorKeys({IntVec{1, 0}, IntVec{-1, 0}, skew_pos, skew_neg}));
+}
+
+TEST(LatticeOps, ExactEnumerationE8Shell) {
+  const IntMat g = Gram(TwoE8());
+  const auto vs = EnumerateGramVectorsExact(g, Int(8));
+  EXPECT_EQ(VectorKeys(vs).size(), 240u);
+  EXPECT_EQ(EnumerateGramVectorsExact(g, Int(8), true).size(), 120u);
+  EXPECT_TRUE(EnumerateGramVectorsExact(g, Int(7)).empty());
 }
 
 } // namespace

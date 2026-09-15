@@ -349,8 +349,9 @@ ClusterResult MaximizeCluster(const IntMat &k_gram, const Rat &mu, int l,
   // The norm bound is an integer: floor(d * beta_cap) (both positive).
   const Rat dbc = Rat(d) * beta_cap;
   const Int bound = dbc.get_num() / dbc.get_den();
-  std::vector<IntVec> P =
-      linalg::EnumerateGramVectors(A, bound, /*one_per_pair=*/false);
+  std::vector<IntVec> P = opts.exact_enumeration
+                              ? linalg::EnumerateGramVectorsExact(A, bound)
+                              : linalg::EnumerateGramVectorsFloat(A, bound);
 
   // Largest admissible beta numerator: <= bound (beta <= beta_cap) and
   // < d*mu (beta < mu strictly) -- never an off-grid beta (spec pitfall 6).
@@ -487,6 +488,8 @@ ClusterResult MaximizeCluster(const IntMat &k_gram, const Rat &mu, int l,
   }
 
   best.truncated = truncated;
+  best.certified =
+      opts.exact_enumeration && !truncated && !opts.score_floor.has_value();
   best.delta = std::sqrt(best.delta2.get_d());
   if (opts.delta2_record.has_value()) {
     best.has_delta2_record = true;

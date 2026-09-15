@@ -137,8 +137,8 @@ int main(int argc, char **argv) {
     for (int round = 0; covered < nclasses; ++round) {
       CHECK_LT(round, 24) << "bound escalation did not converge";
       const Rat bound(radius2, det);
-      const std::vector<IntVec> pts = linalg::EnumerateGramVectors(
-          a, radius2, /*one_per_pair=*/false, /*limit=*/0, /*node_budget=*/-1);
+      const std::vector<IntVec> pts =
+          linalg::EnumerateGramVectorsExact(a, radius2);
       covered = 0;
       for (long i = 0; i < nclasses; ++i)
         seen[i] = false;

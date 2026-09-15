@@ -2,12 +2,16 @@
 
 #include "sphere_packing/lattices/leech.h"
 #include "sphere_packing/linalg/lattice_ops.h"
+#include "sphere_packing/linalg/linalg.h"
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "boost/iostreams/filter/gzip.hpp"
 #include "boost/iostreams/filtering_stream.hpp"
 #include "boost/unordered/concurrent_flat_set.hpp"
+#include "tbb/blocked_range.h"
+#include "tbb/enumerable_thread_specific.h"
+#include "tbb/parallel_for.h"
 
 #include <algorithm>
 #include <atomic>
@@ -16,8 +20,10 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <limits>
+#include <mutex>
+#include <numeric>
 #include <string>
-#include <thread>
 #include <utility>
 
 namespace antipode::search {
@@ -230,6 +236,8 @@ ShellPool LoadShellCache(const std::string &path, uint64_t basis_hash,
   CHECK_EQ(h.basis_hash, basis_hash)
       << "pool cache built for a different ambient basis: " << path;
   CHECK_EQ(h.dim, dim) << "pool cache dimension mismatch: " << path;
+  CHECK_GT(h.dim, 0);
+  CHECK_GE(h.rows, 0);
   CHECK(Int(h.norm2) == norm2) << "pool cache norm mismatch: " << path;
   if (expected_rows > 0)
     CHECK_EQ(h.rows, expected_rows)
@@ -250,8 +258,107 @@ ShellPool LoadShellCache(const std::string &path, uint64_t basis_hash,
       pool.AddPacked(buf.data() + r * h.dim); // exact per-row norm CHECK
     remaining -= batch;
   }
+  CHECK_EQ(in.peek(), std::char_traits<char>::eof())
+      << "pool cache has trailing decompressed data: " << path;
+  CHECK(in.eof()) << "pool cache read error: " << path;
   LOG(INFO) << "Loaded";
   return pool;
+}
+
+void ValidateMinimalShell(const ShellPool &pool,
+                          const lattices::Ambient &ambient) {
+  CHECK(ambient.basis != nullptr);
+  const int n = pool.dim();
+  CHECK_GT(n, 0);
+  CHECK_EQ(ambient.basis->Rows(), n);
+  CHECK_EQ(ambient.basis->Cols(), n);
+  CHECK_GT(ambient.num_minimal_vectors, 0);
+  CHECK_EQ(pool.size(), static_cast<size_t>(ambient.num_minimal_vectors));
+  CHECK_LE(pool.size(), std::numeric_limits<uint32_t>::max());
+  CHECK_EQ(pool.shells().size(), 1u);
+  CHECK_EQ(pool.shells()[0].begin, 0u);
+  CHECK_EQ(pool.shells()[0].end, pool.size());
+  const Int norm2 = lattices::ScaledMinNorm(ambient);
+  CHECK(pool.shells()[0].norm2 == norm2);
+  CHECK(norm2.fits_slong_p());
+
+  // H is a canonical integer basis of the SAME row lattice. Its triangular
+  // inverse usually gives much sparser congruences than the reduced basis.
+  const IntMat h = linalg::HermiteBasis(*ambient.basis);
+  const RatMat inv = linalg::RationalInverse(h);
+  struct Congruence {
+    int64_t modulus;
+    std::vector<std::pair<int, int64_t>> terms;
+  };
+  std::vector<Congruence> checks;
+  for (int j = 0; j < n; ++j) {
+    Int den(1);
+    for (int i = 0; i < n; ++i) {
+      const Int d = inv(i, j).get_den();
+      fmpz_lcm(den.raw(), den.raw(), d.raw()); // den = lcm(den, denominator)
+    }
+    if (den == 1)
+      continue; // this coordinate is integral for every integer x
+    CHECK(den.fits_slong_p()) << "membership modulus exceeds int64";
+    Congruence c{den.get_si(), {}};
+    Int absolute_sum(0);
+    for (int i = 0; i < n; ++i) {
+      const Rat value = inv(i, j) * Rat(den);
+      CHECK(value.get_den() == 1);
+      Int a = value.get_num();
+      fmpz_mod(a.raw(), a.raw(), den.raw()); // a = residue modulo den
+      if (2 * a > den)
+        a -= den; // centered residues reduce the exact dot-product bound
+      absolute_sum += abs(a);
+      if (a != 0)
+        c.terms.emplace_back(i, a.get_si());
+    }
+    CHECK(128 * absolute_sum <= Int(std::numeric_limits<int64_t>::max()))
+        << "membership dot product exceeds int64";
+    checks.push_back(std::move(c));
+  }
+  LOG(INFO) << ambient.name << ": validating " << pool.size()
+            << " shell rows using " << checks.size()
+            << " exact membership congruences";
+  // Every row is checked independently on TBB's default thread pool; a CHECK
+  // failure inside a task aborts the process, so no result needs collecting.
+  const Progress progress(ambient.name + " shell membership", pool.size());
+  const long expected_norm = norm2.get_si();
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, pool.size()),
+      [&](const tbb::blocked_range<size_t> &range) {
+        for (size_t r = range.begin(); r < range.end(); ++r) {
+          const int8_t *row = pool.PackedRow(r);
+          int64_t norm = 0;
+          for (int i = 0; i < n; ++i)
+            norm += int64_t(row[i]) * row[i]; // <= n*128^2, exact in int64
+          CHECK_EQ(norm, expected_norm) << "wrong shell norm at row " << r;
+          for (const Congruence &c : checks) {
+            int64_t dot = 0;
+            for (const auto &[i, a] : c.terms)
+              dot += int64_t(row[i]) * a; // bounded above before the loop
+            CHECK_EQ(dot % c.modulus, 0)
+                << "shell row " << r << " is not in the ambient lattice";
+          }
+        }
+      });
+  progress.Done(pool.size());
+
+  LOG(INFO) << ambient.name
+            << ": sorting shell row indices for exact distinctness";
+  std::vector<uint32_t> order(pool.size());
+  std::iota(order.begin(), order.end(), uint32_t{0});
+  std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+    return std::memcmp(pool.PackedRow(a), pool.PackedRow(b), n) < 0;
+  });
+  for (size_t i = 1; i < order.size(); ++i)
+    CHECK_NE(
+        std::memcmp(pool.PackedRow(order[i - 1]), pool.PackedRow(order[i]), n),
+        0)
+        << "duplicate shell rows " << order[i - 1] << " and " << order[i];
+  LOG(INFO) << ambient.name << ": CERTIFIED COMPLETE SHELL (" << pool.size()
+            << " distinct ambient vectors of norm " << ambient.mu
+            << "; published minimum and shell size assumed)";
 }
 
 ShellPool BuildShellPool(const lattices::Ambient &ambient,
@@ -366,62 +473,66 @@ ShellPool BuildShellPool(const lattices::Ambient &ambient,
     CHECK(ip2 % 2 == 0) << "shell norm not reachable as a minimal-vector sum";
     const Int ip = ip2 / 2;
 
-    // Sample the pair-sums in parallel: hardware_concurrency workers each draw
-    // random minimal-vector pairs and keep the ones whose inner product lands
-    // on the target norm, sharing an atomic accepted count (capped at
-    // cap_per_shell), an atomic attempt budget, and a concurrent dedup set.
-    // Workers only read the minimal shell -- which no longer changes -- through
-    // the const pool.Get; the accepted sums are collected per-worker and merged
-    // into the pool single-threaded after the join, so no ShellPool mutation
-    // ever races a Get (an Add can reallocate coords_). This makes the sampled
-    // shell nondeterministic across runs, which is fine for a Monte-Carlo
-    // sampler; every kept vector still has its exact scaled norm CHECKed by
-    // Add.
-    const unsigned hw = std::max(1u, std::thread::hardware_concurrency());
+    // Sample the pair-sums in parallel: the attempt budget is a parallel_for
+    // range that TBB splits over its default thread pool; each chunk draws
+    // random minimal-vector pairs from its own RNG stream and keeps the ones
+    // whose inner product lands on the target norm, sharing an atomic
+    // accepted count (capped at cap_per_shell; a chunk that finds the cap
+    // full returns at once) and a concurrent dedup set. Chunks only read the
+    // minimal shell -- which no longer changes -- through the const pool.Get;
+    // the accepted sums are collected per thread and merged into the pool
+    // single-threaded after the parallel_for returns, so no ShellPool
+    // mutation ever races a Get (an Add can reallocate coords_). This makes
+    // the sampled shell nondeterministic across runs, which is fine for a
+    // Monte-Carlo sampler; every kept vector still has its exact scaled norm
+    // CHECKed by Add.
+    const long attempts =
+        opts.attempts_per_vector * static_cast<long>(opts.cap_per_shell);
     std::atomic<size_t> added{0};
-    std::atomic<long> attempts(opts.attempts_per_vector *
-                               static_cast<long>(opts.cap_per_shell));
     boost::concurrent_flat_set<std::string> seen;
-    std::vector<std::vector<IntVec>> thread_sums(hw);
+    tbb::enumerable_thread_specific<std::vector<IntVec>> thread_sums;
     Progress progress(std::format("{} sampled shell (norm {})", ambient.name,
                                   target.get_str()),
                       static_cast<long>(opts.cap_per_shell));
-    auto worker = [&](unsigned t) {
-      // A distinct RNG stream per (shell, worker); the master rng stays
-      // single-threaded (it still drives the minimal-shell sampling above).
-      std::mt19937_64 trng(opts.seed + 0x9E3779B97F4A7C15ull * (si + 1) +
-                           0xD1B54A32D192ED03ull * (t + 1));
-      std::uniform_int_distribution<size_t> pick(min_begin, min_end - 1);
-      std::vector<IntVec> &out = thread_sums[t];
-      while (added.load(std::memory_order_relaxed) < opts.cap_per_shell &&
-             attempts.fetch_sub(1, std::memory_order_relaxed) > 0) {
-        const IntVec v = pool.Get(pick(trng));
-        const IntVec w = pool.Get(pick(trng));
-        if (t == 0)
-          progress.Tick(
-              static_cast<long>(added.load(std::memory_order_relaxed)));
-        if (Dot(v, w) != ip)
-          continue;
-        IntVec sum(v.size());
-        _fmpz_vec_add(sum.data(), v.data(), w.data(), v.size()); // sum = v + w
-        const std::string key = RowKey(sum);
-        if (!seen.insert(key))
-          continue;
-        // Claim a slot; undo and stop if the cap filled under us.
-        if (added.fetch_add(1, std::memory_order_relaxed) >=
-            opts.cap_per_shell) {
-          added.fetch_sub(1, std::memory_order_relaxed);
-          break;
-        }
-        out.push_back(std::move(sum));
-      }
-    };
-    std::vector<std::thread> workers;
-    workers.reserve(hw);
-    for (unsigned t = 0; t < hw; ++t)
-      workers.emplace_back(worker, t);
-    for (std::thread &th : workers)
-      th.join();
+    std::mutex progress_mu; // Tick is not thread-safe: whoever gets it ticks
+    tbb::parallel_for(
+        tbb::blocked_range<long>(0, attempts),
+        [&](const tbb::blocked_range<long> &chunk) {
+          // A distinct RNG stream per (shell, chunk start); the master rng
+          // stays single-threaded (it still drives the minimal-shell sampling
+          // above).
+          std::mt19937_64 trng(opts.seed + 0x9E3779B97F4A7C15ull * (si + 1) +
+                               0xD1B54A32D192ED03ull *
+                                   (static_cast<uint64_t>(chunk.begin()) + 1));
+          std::uniform_int_distribution<size_t> pick(min_begin, min_end - 1);
+          std::vector<IntVec> &out = thread_sums.local();
+          for (long a = chunk.begin(); a < chunk.end(); ++a) {
+            if (added.load(std::memory_order_relaxed) >= opts.cap_per_shell)
+              return;
+            const IntVec v = pool.Get(pick(trng));
+            const IntVec w = pool.Get(pick(trng));
+            if (std::unique_lock<std::mutex> lock(progress_mu,
+                                                  std::try_to_lock);
+                lock.owns_lock())
+              progress.Tick(
+                  static_cast<long>(added.load(std::memory_order_relaxed)));
+            if (Dot(v, w) != ip)
+              continue;
+            IntVec sum(v.size());
+            _fmpz_vec_add(sum.data(), v.data(), w.data(),
+                          v.size()); // sum = v + w
+            const std::string key = RowKey(sum);
+            if (!seen.insert(key))
+              continue;
+            // Claim a slot; undo and stop if the cap filled under us.
+            if (added.fetch_add(1, std::memory_order_relaxed) >=
+                opts.cap_per_shell) {
+              added.fetch_sub(1, std::memory_order_relaxed);
+              return;
+            }
+            out.push_back(std::move(sum));
+          }
+        });
     for (const std::vector<IntVec> &out : thread_sums)
       for (const IntVec &sum : out)
         pool.Add(sum); // exact per-row norm CHECK; appends to the target shell

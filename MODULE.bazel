@@ -10,6 +10,7 @@ bazel_dep(name = "mimalloc", version = "2.2.4.bcr.2")
 bazel_dep(name = "protobuf", version = "36.0-rc1")
 bazel_dep(name = "gmp", version = "6.3.0.bcr.2")
 bazel_dep(name = "mpfr", version = "4.2.2")
+bazel_dep(name = "onetbb", version = "2023.1.0")
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 

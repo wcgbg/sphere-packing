@@ -113,6 +113,7 @@ ClusterVerdict RunClusterPass(const core::PackingSpec &c, const Rat &cap) {
   const IntMat k_gram = linalg::ActualGram(c.k_basis, c.scale);
   const int l = static_cast<int>(c.lambda_basis.Cols() - c.k_basis.Rows());
   search::ClusterOptions opts;
+  opts.exact_enumeration = true;
   opts.beta_cap = cap;
   if (auto rec = base::RecordDelta2(l); rec.has_value())
     opts.delta2_record = *rec;
@@ -121,6 +122,7 @@ ClusterVerdict RunClusterPass(const core::PackingSpec &c, const Rat &cap) {
   const search::ClusterResult res =
       search::MaximizeCluster(k_gram, c.mu, l, opts);
   CHECK(!res.truncated) << c.name << ": uncapped cluster pass was truncated";
+  CHECK(res.certified) << c.name << ": cluster pass is not certified";
   const Rat expected = c.expected_delta2.ToRat();
   CHECK(res.delta2 >= expected)
       << c.name << ": the engine's optimum " << RatStr(res.delta2)

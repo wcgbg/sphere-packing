@@ -18,7 +18,8 @@
 // level m ranks extensions by det(D N) (int128 Bareiss): level 2 pairs
 // --anchors top-class vectors with every kept vector, later levels extend the
 // --carry best candidates (at most --per_det per determinant) by every kept
-// vector, in --threads threads. The --exact best per level are saturated
+// vector, in parallel over the bases (oneTBB, hardware concurrency). The
+// --exact best per level are saturated
 // (Lambda cap span, which can only lower det), re-verified by BuildPacking,
 // run through the cluster engine, and the best gets a certificate per
 // dimension in --cert_dir (hash-named). Record verdicts are exact.
@@ -30,8 +31,8 @@
 #include "sphere_packing/cli/emit_packing.h"
 #include "sphere_packing/cli/logging.h"
 #include "sphere_packing/core/certificate.h"
-#include "sphere_packing/core/cs82_cor8.h"
 #include "sphere_packing/core/chain_sections.h"
+#include "sphere_packing/core/cs82_cor8.h"
 #include "sphere_packing/core/packing.h"
 #include "sphere_packing/core/section_spec.h"
 #include "sphere_packing/lattices/ambients.h"
@@ -48,9 +49,10 @@
 #include "absl/flags/usage.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "tbb/blocked_range.h"
+#include "tbb/parallel_for.h"
 
 #include <algorithm>
-#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -60,7 +62,6 @@
 #include <random>
 #include <set>
 #include <string>
-#include <thread>
 #include <vector>
 
 ABSL_FLAG(std::string, ambient, "P48p",
@@ -93,7 +94,6 @@ ABSL_FLAG(int64_t, per_det, 2,
 ABSL_FLAG(int64_t, exact, 4,
           "Best-ranked candidates per level that are saturated and verified "
           "exactly.");
-ABSL_FLAG(int32_t, threads, 0, "Worker threads (0 = hardware concurrency).");
 ABSL_FLAG(std::string, cluster_beta_cap, "1",
           "Exact beta cap (p or p/q, actual units) of the cluster pass over "
           "each best section; the engine's own default is mu/2 = 3.");
@@ -243,58 +243,53 @@ void Shrink(std::vector<Candidate> &level, long carry, long per_det) {
 std::vector<Candidate> ExtendAll(const std::vector<Candidate> &bases,
                                  const std::vector<Kept> &kept,
                                  const Base &base, long carry, long per_det,
-                                 int threads, std::map<int64_t, long> *xhist) {
+                                 std::map<int64_t, long> *xhist) {
   const int n_kept = kept.size();
   std::vector<Candidate> all;
   std::mutex mu;
-  std::atomic<size_t> next{0};
-  auto worker = [&]() {
-    std::vector<Candidate> local;
-    std::map<int64_t, long> lhist;
-    for (size_t b; (b = next++) < bases.size();) {
-      const Candidate &c = bases[b];
-      const int m = c.idx.size() + 1;
-      // Gram of D N for the base rows, extended by one row/col per vector.
-      std::vector<std::vector<i128>> g(m, std::vector<i128>(m));
-      for (int a = 0; a < m - 1; ++a)
-        for (int bb = 0; bb < m - 1; ++bb)
-          g[a][bb] = (a == bb)
-                         ? kept[c.idx[a]].t
-                         : PerpDotD(kept[c.idx[a]], kept[c.idx[bb]], base);
-      std::vector<Candidate> mine;
-      for (int i = 0; i < n_kept; ++i) {
-        if (std::binary_search(c.idx.begin(), c.idx.end(), i))
-          continue;
-        for (int a = 0; a < m - 1; ++a) {
-          const int64_t x = PerpDotD(kept[c.idx[a]], kept[i], base);
-          g[a][m - 1] = g[m - 1][a] = x;
-          if (xhist != nullptr && m == 2)
-            ++lhist[x];
-        }
-        g[m - 1][m - 1] = kept[i].t;
-        const i128 det = DetI128(g);
-        if (det <= 0)
-          continue; // dependent (in the span)
-        std::vector<int> idx = c.idx;
-        idx.insert(std::upper_bound(idx.begin(), idx.end(), i), i);
-        mine.push_back({idx, det});
-        if (mine.size() > 4096) // keep the per-base buffer bounded
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, bases.size()),
+      [&](const tbb::blocked_range<size_t> &range) {
+        for (size_t b = range.begin(); b < range.end(); ++b) {
+          const Candidate &c = bases[b];
+          const int m = c.idx.size() + 1;
+          // Gram of D N for the base rows, extended by one row/col per
+          // vector.
+          std::vector<std::vector<i128>> g(m, std::vector<i128>(m));
+          for (int a = 0; a < m - 1; ++a)
+            for (int bb = 0; bb < m - 1; ++bb)
+              g[a][bb] = (a == bb)
+                             ? kept[c.idx[a]].t
+                             : PerpDotD(kept[c.idx[a]], kept[c.idx[bb]], base);
+          std::vector<Candidate> mine;
+          std::map<int64_t, long> lhist;
+          for (int i = 0; i < n_kept; ++i) {
+            if (std::binary_search(c.idx.begin(), c.idx.end(), i))
+              continue;
+            for (int a = 0; a < m - 1; ++a) {
+              const int64_t x = PerpDotD(kept[c.idx[a]], kept[i], base);
+              g[a][m - 1] = g[m - 1][a] = x;
+              if (xhist != nullptr && m == 2)
+                ++lhist[x];
+            }
+            g[m - 1][m - 1] = kept[i].t;
+            const i128 det = DetI128(g);
+            if (det <= 0)
+              continue; // dependent (in the span)
+            std::vector<int> idx = c.idx;
+            idx.insert(std::upper_bound(idx.begin(), idx.end(), i), i);
+            mine.push_back({idx, det});
+            if (mine.size() > 4096) // keep the per-base buffer bounded
+              Shrink(mine, carry, per_det);
+          }
           Shrink(mine, carry, per_det);
-      }
-      Shrink(mine, carry, per_det);
-      local.insert(local.end(), mine.begin(), mine.end());
-    }
-    std::lock_guard<std::mutex> lock(mu);
-    all.insert(all.end(), local.begin(), local.end());
-    if (xhist != nullptr)
-      for (const auto &[x, cnt] : lhist)
-        (*xhist)[x] += cnt;
-  };
-  std::vector<std::thread> pool;
-  for (int t = 0; t < threads; ++t)
-    pool.emplace_back(worker);
-  for (std::thread &t : pool)
-    t.join();
+          std::lock_guard<std::mutex> lock(mu);
+          all.insert(all.end(), mine.begin(), mine.end());
+          if (xhist != nullptr)
+            for (const auto &[x, cnt] : lhist)
+              (*xhist)[x] += cnt;
+        }
+      });
   Shrink(all, carry, per_det);
   return all;
 }
@@ -349,9 +344,6 @@ int main(int argc, char **argv) {
 
   const std::string ambient = absl::GetFlag(FLAGS_ambient);
   const lattices::Ambient &amb = lattices::GetAmbient(ambient);
-  int threads = absl::GetFlag(FLAGS_threads);
-  if (threads <= 0)
-    threads = std::max(1u, std::thread::hardware_concurrency());
 
   Base base;
   base.basis = BaseBasis(amb, absl::GetFlag(FLAGS_base));
@@ -378,9 +370,8 @@ int main(int argc, char **argv) {
   for (int j = 0; j < base.k0; ++j)
     for (int d = 0; d < base.n; ++d)
       base.krows[j][d] = fmpz_get_si(base.basis.Entry(j, d));
-  LOG(INFO) << std::format("{}: base {} (k0 = {}, det G = {}), {} threads",
-                           ambient, absl::GetFlag(FLAGS_base), base.k0, base.d,
-                           threads);
+  LOG(INFO) << std::format("{}: base {} (k0 = {}, det G = {})", ambient,
+                           absl::GetFlag(FLAGS_base), base.k0, base.d);
 
   // Sweep the shell: projection class = D |p|^2 = y^T adj y.
   const Int mu_scaled = lattices::ScaledMinNorm(amb);
@@ -546,7 +537,7 @@ int main(int argc, char **argv) {
                 {{static_cast<int>(i)}, static_cast<i128>(kept[i].t)});
       }
       std::map<int64_t, long> xhist;
-      level = ExtendAll(bases, kept, base, carry, per_det, threads,
+      level = ExtendAll(bases, kept, base, carry, per_det,
                         m == 2 ? &xhist : nullptr);
       if (m == 2) {
         std::string xs;
@@ -658,8 +649,9 @@ int main(int argc, char **argv) {
     const Certificate &cert = emitted.cert;
     const std::string &path = emitted.path;
     LOG(INFO) << std::format(
-        "{}: dim {}, delta {:.6g}, {} delta^2 record{} -- {}", found[i].spec.name,
-        found[i].packing.l, found[i].packing.delta, cert.delta2_record_relation(),
+        "{}: dim {}, delta {:.6g}, {} delta^2 record{} -- {}",
+        found[i].spec.name, found[i].packing.l, found[i].packing.delta,
+        cert.delta2_record_relation(),
         kissing[i]
             ? std::format(", kissing {} {} kissing record {}", *kissing[i],
                           cert.kissing_record_relation(), cert.kissing_record())

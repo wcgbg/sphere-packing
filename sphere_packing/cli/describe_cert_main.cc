@@ -126,12 +126,15 @@ void Describe(const std::string &path) {
 
   // Minimal vectors of the section lattice K itself (paper remark data):
   // enumerate y != 0 with y^T K y <= min diagonal entry, an upper bound on
-  // the minimum, then count the vectors attaining the realized minimum.
+  // the minimum, then count the vectors attaining the realized minimum. The
+  // printed count is an exhaustive count, so the enumeration must be the
+  // certified exact one (the fast enumerator may silently undercount).
   Int diag_bound = K(0, 0);
   for (long i = 1; i < k; ++i)
     if (K(i, i) < diag_bound)
       diag_bound = K(i, i);
-  std::vector<IntVec> shortest = linalg::EnumerateGramVectors(K, diag_bound);
+  std::vector<IntVec> shortest =
+      linalg::EnumerateGramVectorsExact(K, diag_bound);
   Int min_norm = diag_bound;
   for (const IntVec &v : shortest) {
     Int norm = linalg::QuadForm(K, v);
